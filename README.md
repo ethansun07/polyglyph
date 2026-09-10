@@ -6,10 +6,10 @@ Learn to **read and write the Amharic Fidel script**, completely free, right in 
 
 ## Why I built this
 
-I'm traveling to Ethiopia in a month and thought it'd be cool to actually be able to read the
-signs and characters around me. I searched far and wide for an app to teach me the Amharic
-alphabet and came up empty, so I built one. Maybe you have a similar reason for wanting to
-learn to read Amharic.
+I started building this website a few months before my trip to Ethiopia and thought it'd be 
+cool to actually be able to read the signs and characters around me. I searched far and wide 
+for an app to teach me the Amharic alphabet and came up empty, so I built one. Maybe you have 
+a similar reason for wanting to learn to read Amharic.
 
 That said, the **main audience for this site is heritage speakers**: people who already speak
 Amharic (many Ethiopian-Americans, for example) but never learned to read or write it. If
