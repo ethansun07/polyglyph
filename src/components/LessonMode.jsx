@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Volume2, VolumeX, Check, CheckCircle2, XCircle, Grid3x3, PartyPopper } from 'lucide-react';
-import { getLevelChars, getLevelRows, VOWEL_ORDERS } from '../data/fidel.js';
+import { Volume2, VolumeX, Check, CheckCircle2, XCircle, Grid3x3, PartyPopper, Info } from 'lucide-react';
+import { getLevelChars, getLevelRows, VOWEL_ORDERS, FORMS_EXPLAINER } from '../data/fidel.js';
 import { recordAnswer } from '../utils/progress.js';
 import { weightedRandomPick, buildQuizChoices, shuffle } from '../utils/quiz.js';
 import { playCharAudio } from '../utils/audio.js';
@@ -112,6 +112,23 @@ function IntroStep({ level, progress, onStart }) {
         <span className="lesson-teach-level">Level {level} · Row {rowIdx + 1}/{rows.length}</span>
         <span className="lesson-teach-family">{currentRow.baseName} family</span>
       </div>
+
+      {/* Same positional/vowel-order forms explainer Learn mode shows — a
+          learner doing their very first lesson may never have visited Learn
+          mode, so this can't be Learn-mode-only. */}
+      <details className="tip-box">
+        <summary><Info size={15} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> {FORMS_EXPLAINER.title}</summary>
+        <p>{FORMS_EXPLAINER.intro}</p>
+        <div className="vowel-order-grid">
+          {VOWEL_ORDERS.map(meta => (
+            <div key={meta.order} className="vowel-order-cell">
+              <span className="vo-num">{meta.order}.</span>
+              {meta.symbol && <span className="vo-sym">{meta.symbol}</span>}
+              <span className="vo-hint">{meta.label ? `${meta.label}: ` : ''}{meta.hint}</span>
+            </div>
+          ))}
+        </div>
+      </details>
 
       <div className="lesson-teach-card" {...swipeHandlers}>
         <div className="lesson-teach-char">{currentChar.char}</div>
