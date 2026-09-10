@@ -2,7 +2,7 @@
 
 ሰላም! **[polyglyph-theta.vercel.app](https://polyglyph-theta.vercel.app/)**
 
-Learn to **read and write the Amharic Fidel script**, completely free, right in your browser.
+Learn to **read and write the Amharic Fidel script (Ethiopia)**, completely free, right in your browser.
 
 ## Why I built this
 
