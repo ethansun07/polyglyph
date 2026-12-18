@@ -3,21 +3,28 @@ import {
   X, MessagesSquare, Lightbulb, Volume2, Check, Undo2, XCircle,
   Trophy, PartyPopper, BookOpen, Grid3x3, Target, Layers, Keyboard,
 } from 'lucide-react';
-import {
-  CATEGORIES, CATEGORY_ORDER, PHRASES,
-  getUnlockedPhrases, shuffleArray,
-} from '../data/amharicPhrases.js';
+import { shuffleArray } from '../data/amharicPhrases.js';
+import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
 import { getHighestUnlockedLevel } from '../utils/progress.js';
 import { playPhraseAudio } from '../utils/audio.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 import { loadPhraseProgress, savePhraseProgress, resetPhraseProgress, recordPhraseResult, getPhraseWeight } from '../utils/phraseProgress.js';
 import { auth, onAuthChange, loadPhraseProgressFromCloud, savePhraseProgressToCloud, ADMIN_EMAIL } from '../utils/firebase.js';
 
+// ─── Script text display ──────────────────────────────────────────────────────
+// Every component below gets `ps` (the script's PHRASE_SET from scripts.js)
+// and `showVowels`. PhraseText renders a phrase's own-script text with the
+// right direction, hiding Arabic short vowels when the toggle is off.
+function PhraseText({ text, ps, showVowels }) {
+  const shown = !showVowels && ps.stripVowels ? ps.stripVowels(text) : text;
+  return <bdi dir="auto" lang={ps.inputLang}>{shown}</bdi>;
+}
+
 // ─── Browse Mode ──────────────────────────────────────────────────────────────
-function BrowseMode({ pool, settings, newestLevel }) {
+function BrowseMode({ pool, settings, newestLevel, ps, showVowels }) {
   const [revealed, setRevealed] = useState({});
   const [openCats, setOpenCats] = useState(() =>
-    Object.fromEntries(CATEGORY_ORDER.map(c => [c, true]))
+    Object.fromEntries(ps.categoryOrder.map(c => [c, true]))
   );
 
   const byCategory = {};
@@ -35,13 +42,13 @@ function BrowseMode({ pool, settings, newestLevel }) {
 
   return (
     <div className="browse-mode">
-      {CATEGORY_ORDER.filter(cat => byCategory[cat]).map(cat => (
+      {ps.categoryOrder.filter(cat => byCategory[cat]).map(cat => (
         <div key={cat} className="browse-category">
           <button
             className="browse-cat-header"
             onClick={() => setOpenCats(o => ({ ...o, [cat]: !o[cat] }))}
           >
-            <span className="browse-cat-name">{CATEGORIES[cat]}</span>
+            <span className="browse-cat-name">{ps.categories[cat]}</span>
             <span className="browse-cat-count">{byCategory[cat].length}</span>
             <span className="browse-cat-arrow">{openCats[cat] ? '▾' : '▸'}</span>
           </button>
@@ -57,7 +64,7 @@ function BrowseMode({ pool, settings, newestLevel }) {
                     onClick={() => setRevealed(r => ({ ...r, [phrase.id]: !r[phrase.id] }))}
                   >
                     <div className="phrase-card-top">
-                      <span className="phrase-amharic">{phrase.amharic}</span>
+                      <span className="phrase-amharic"><PhraseText text={phrase.text} ps={ps} showVowels={showVowels} /></span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                         {phrase.requiredLevel === newestLevel && (
                           <span className="phrase-new-badge">NEW</span>
@@ -97,7 +104,7 @@ function flashKey(selectedLevels, direction) {
   return `${levelKey(selectedLevels)}:${direction}`;
 }
 
-function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpdate }) {
+function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpdate, ps, showVowels }) {
   const availableLevels = [...new Set(pool.map(p => p.requiredLevel))].sort((a, b) => a - b);
 
   function getActivePool(levels, dir) {
@@ -176,7 +183,7 @@ function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpd
         // Only single-level or "All" selections are worth tracking as a high
         // score — arbitrary multi-level combos are one-off and just add noise.
         if (selectedLevels.size <= 1) {
-          const key      = flashKey(selectedLevels, direction);
+          const key      = ps.scoreKey(flashKey(selectedLevels, direction));
           const existing = progress?.phraseFlashcardHighScores?.[key];
           const pct      = newSession.total > 0 ? newSession.correct / newSession.total : 0;
           const isNew    = !existing || pct > existing.pct;
@@ -249,11 +256,11 @@ function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpd
         <button
           className={`pq-dir-btn ${direction === 'forward' ? 'active' : ''}`}
           onClick={() => switchDirection('forward')}
-        >Amharic → English</button>
+        >{ps.label} → English</button>
         <button
           className={`pq-dir-btn ${direction === 'reverse' ? 'active' : ''}`}
           onClick={() => switchDirection('reverse')}
-        >English → Amharic</button>
+        >English → {ps.label}</button>
       </div>
 
       <div className="score-bar">
@@ -273,7 +280,7 @@ function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpd
           <>
             {wrongIds.has(phrase.id) && <span className="retry-badge"><Undo2 size={11} strokeWidth={2.25} /> retry</span>}
             {direction === 'forward'
-              ? <div className="pfc-amharic">{phrase.amharic}</div>
+              ? <div className="pfc-amharic"><PhraseText text={phrase.text} ps={ps} showVowels={showVowels} /></div>
               : <div className="pfc-meaning pfc-front-meaning">{phrase.meaning}</div>
             }
             <p className="pfc-flip-hint">tap or press Space to flip</p>
@@ -287,7 +294,7 @@ function FlashcardMode({ pool, settings, onPhraseResult, progress, onProgressUpd
               </>
             ) : (
               <>
-                <div className="pfc-amharic">{phrase.amharic}</div>
+                <div className="pfc-amharic"><PhraseText text={phrase.text} ps={ps} showVowels={showVowels} /></div>
                 <div className="pfc-translit">{phrase.transliteration}</div>
               </>
             )}
@@ -475,6 +482,43 @@ function GeezKeyboardGuide() {
   );
 }
 
+// ─── Arabic Keyboard Guide ────────────────────────────────────────────────────
+// Standard Arabic (101) layout: the Windows default, "Arabic – PC" on Mac, and
+// close to most phone Arabic keyboards. Rows follow the physical keyboard.
+const ARABIC_KEY_ROWS = [
+  [['`', 'ذ'], ['q', 'ض'], ['w', 'ص'], ['e', 'ث'], ['r', 'ق'], ['t', 'ف'], ['y', 'غ'], ['u', 'ع'], ['i', 'ه'], ['o', 'خ'], ['p', 'ح'], ['[', 'ج'], [']', 'د']],
+  [['a', 'ش'], ['s', 'س'], ['d', 'ي'], ['f', 'ب'], ['g', 'ل'], ['h', 'ا'], ['j', 'ت'], ['k', 'ن'], ['l', 'م'], [';', 'ك'], ["'", 'ط']],
+  [['z', 'ئ'], ['x', 'ء'], ['c', 'ؤ'], ['v', 'ر'], ['b', 'لا'], ['n', 'ى'], ['m', 'ة'], [',', 'و'], ['.', 'ز'], ['/', 'ظ']],
+];
+
+function ArabicKeyboardGuide() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="geez-guide">
+      <button className="geez-guide-toggle" onClick={() => setOpen(o => !o)}>
+        <Keyboard size={14} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Arabic keyboard guide {open ? '▲' : '▼'}
+      </button>
+      {open && (
+        <div className="geez-guide-body">
+          <p className="geez-guide-note">
+            Add an Arabic keyboard in your device settings. This is the standard layout (the Windows default,
+            or "Arabic – PC" on Mac). You don't need to type the short vowels, and a plain ا is accepted for أ إ آ.
+          </p>
+          {ARABIC_KEY_ROWS.map((row, i) => (
+            <div key={i} className="geez-consonant-section">
+              <div className="geez-consonant-grid">
+                {row.map(([k, c]) => (
+                  <span key={k} className="geez-key-pair"><code>{k}</code> <span lang="ar">{c}</span></span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Typing Mode ──────────────────────────────────────────────────────────────
 // Canonical key for a level selection so high scores across different level
 // combinations (which have different phrase pools, and thus difficulty) stay separate.
@@ -482,16 +526,9 @@ function levelKey(selectedLevels) {
   return selectedLevels.size === 0 ? 'all' : [...selectedLevels].sort((a, b) => a - b).join(',');
 }
 
-// Every fully-correct answer for a phrase. `amharic` is sometimes an
-// abbreviated "male / femaleSuffix" display string (e.g. 'እንኳን ደስ አለህ / አለሽ'),
-// so the male form and any gendered/formal/group variants must come from
-// their dedicated fields rather than a naive split of the display string.
-function phraseVariants(phrase) {
-  const male = phrase.femaleAmharic ? phrase.amharic.split(' / ')[0] : phrase.amharic;
-  return [male, phrase.femaleAmharic, phrase.formalAmharic, phrase.groupAmharic].filter(Boolean);
-}
-
-function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate }) {
+// Fully-correct answers and answer normalization come from the script's
+// phrase set (ps.variants / ps.normalize in scripts.js).
+function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate, ps, language, showVowels }) {
   const availableLevels = [...new Set(pool.map(p => p.requiredLevel))].sort((a, b) => a - b);
 
   function makeQueue(levels) {
@@ -533,15 +570,12 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
     });
   }
 
-  // Strip everything except Ethiopic script and spaces before comparing
-  function normalize(str) {
-    return str.replace(/[^ሀ-᎟ⶀ-⷟ ]/g, '').replace(/\s+/g, ' ').trim();
-  }
+  const normalize = ps.normalize;
 
   function checkAnswer() {
     const current = inputRef.current?.value ?? '';
     if (!phrase || result) return;
-    const variants = phraseVariants(phrase).map(v => normalize(v));
+    const variants = ps.variants(phrase).map(v => normalize(v));
     const isCorrect = variants.some(v => v === normalize(current));
     setResult(isCorrect ? 'correct' : 'wrong');
     // Only the first attempt at a phrase counts toward the score — retries
@@ -560,7 +594,7 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
       // Only single-level or "All" selections are worth tracking as a high
       // score — arbitrary multi-level combos are one-off and just add noise.
       if (selectedLevels.size <= 1) {
-        const key      = levelKey(selectedLevels);
+        const key      = ps.scoreKey(levelKey(selectedLevels));
         const existing = progress?.phraseTypingHighScores?.[key];
         const pct      = session.total > 0 ? session.correct / session.total : 0;
         const isNew    = !existing || pct > existing.pct;
@@ -669,10 +703,10 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
         className={`typing-input${result ? ` typing-input-${result}` : ''}`}
         value={input}
         onChange={e => { if (!result) setInput(e.target.value); }}
-        placeholder="type Amharic here…"
+        placeholder={ps.placeholder}
         disabled={!!result}
         dir="auto"
-        lang="am"
+        lang={ps.inputLang}
       />
 
       {result && (
@@ -680,7 +714,7 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
           {result === 'correct'
             ? <span className="typing-result-correct"><Check size={15} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Correct!</span>
             : <span className="typing-result-wrong">
-                <XCircle size={15} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> <span className="typing-answer">{phraseVariants(phrase).join(' / ')}</span>
+                <XCircle size={15} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> <span className="typing-answer">{ps.variants(phrase).map((v, i) => <span key={i}>{i > 0 && ' / '}<PhraseText text={v} ps={ps} showVowels={showVowels} /></span>)}</span>
               </span>
           }
           <div className="typing-translit">{phrase.transliteration}</div>
@@ -698,7 +732,7 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
         }
       </div>
 
-      <GeezKeyboardGuide />
+      {language === 'arabic' ? <ArabicKeyboardGuide /> : <GeezKeyboardGuide />}
     </div>
   );
 }
@@ -724,7 +758,7 @@ function weightedSample(pool, n, phraseProgress) {
 //                out of 4 options (reading recognition) — both formats stay
 //                focused on the script, unlike an audio-based question would.
 function buildMCQuestion(phrase, pool, reverse) {
-  const field = reverse ? 'amharic' : 'meaning';
+  const field = reverse ? 'text' : 'meaning';
   const wrong = pool
     .filter(p => p.id !== phrase.id)
     .sort(() => Math.random() - 0.5)
@@ -768,7 +802,7 @@ function stepQuestionCount(step) {
 
 // One phrase.id can appear as a tile on both sides (Amharic column + meaning
 // column); matching its own two tiles together is a correct answer.
-function MatchingRound({ phrases, settings, onComplete }) {
+function MatchingRound({ phrases, settings, onComplete, ps, showVowels }) {
   const [amharicOrder] = useState(() => shuffleArray(phrases));
   const [meaningOrder]  = useState(() => shuffleArray(phrases));
   const [selected, setSelected] = useState(null); // { side: 'a'|'m', id }
@@ -809,7 +843,7 @@ function MatchingRound({ phrases, settings, onComplete }) {
               className={`match-tile ${selected?.side === 'a' && selected.id === p.id ? 'match-selected' : ''} ${resolved[p.id] ? 'match-' + resolved[p.id] : ''}`}
               onClick={() => handleTap('a', p)}
             >
-              {p.amharic}
+              <PhraseText text={p.text} ps={ps} showVowels={showVowels} />
             </button>
           ))}
         </div>
@@ -830,7 +864,7 @@ function MatchingRound({ phrases, settings, onComplete }) {
   );
 }
 
-function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alreadyPassed, settings, highestLevel }) {
+function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alreadyPassed, settings, highestLevel, ps, language, showVowels }) {
   const [steps]     = useState(() => buildTestPlan(pool, phraseProgress));
   const [stepIndex, setStepIndex] = useState(0);
   const [selected, setSelected]   = useState(null);
@@ -844,20 +878,22 @@ function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alre
   const questionsSoFar = steps.slice(0, stepIndex).reduce((s, st) => s + stepQuestionCount(st), 0);
 
   const highScores = progress.phraseTestHighScores || {};
-  const bestForLevel = highScores[highestLevel];
+  const testKey = ps.scoreKey(highestLevel);
+  const bestForLevel = highScores[testKey];
 
   function finishOrAdvance(newScore) {
     if (stepIndex + 1 >= steps.length) {
       setDone(true);
       const updates = {};
-      if (newScore / total >= PASS_THRESHOLD) updates.phraseTestPassed = true;
+      // Amharic keeps its own saved flag; Arabic derives "passed" from its high scores
+      if (newScore / total >= PASS_THRESHOLD && language === 'amharic') updates.phraseTestPassed = true;
 
       const newPct = newScore / total;
       if (!bestForLevel || newPct > bestForLevel.pct) {
         setNewHighScore(!!bestForLevel);
         updates.phraseTestHighScores = {
           ...highScores,
-          [highestLevel]: { score: newScore, total, pct: newPct, date: new Date().toISOString() },
+          [testKey]: { score: newScore, total, pct: newPct, date: new Date().toISOString() },
         };
       } else if (newPct === bestForLevel.pct) {
         setTiedBest(true);
@@ -934,7 +970,7 @@ function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alre
       </div>
 
       {step.type === 'match' ? (
-        <MatchingRound phrases={step.phrases} settings={settings} onComplete={handleMatchComplete} />
+        <MatchingRound phrases={step.phrases} settings={settings} onComplete={handleMatchComplete} ps={ps} showVowels={showVowels} />
       ) : (
         <>
           <div className="phrase-test-card">
@@ -945,7 +981,7 @@ function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alre
               </>
             ) : (
               <>
-                <div className="phrase-test-amharic">{step.phrase.amharic}</div>
+                <div className="phrase-test-amharic"><PhraseText text={step.phrase.text} ps={ps} showVowels={showVowels} /></div>
                 <div className="phrase-test-hint">What does this mean?</div>
               </>
             )}
@@ -961,7 +997,7 @@ function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alre
               }
               return (
                 <button key={opt} className={cls} onClick={() => pick(opt)}>
-                  {opt}
+                  {step.reverse ? <PhraseText text={opt} ps={ps} showVowels={showVowels} /> : opt}
                 </button>
               );
             })}
@@ -973,7 +1009,8 @@ function PhraseTestMode({ pool, progress, phraseProgress, onProgressUpdate, alre
 }
 
 // ─── Admin Breakdown ──────────────────────────────────────────────────────────
-function PhraseBreakdown() {
+function PhraseBreakdown({ ps }) {
+  const PHRASES = ps.phrases;
   const [open, setOpen] = useState(false);
 
   const byLevel = {};
@@ -1036,7 +1073,7 @@ function PhraseBreakdown() {
                     <td style={{ padding: '0.4rem 0.6rem', color: '#999', lineHeight: 1.8 }}>
                       {byLevel[lvl].map(p => (
                         <span key={p.id} style={{ marginRight: '0.8rem', display: 'inline-block' }}>
-                          <span style={{ color: '#ddd' }}>{p.amharic}</span>
+                          <span style={{ color: '#ddd' }}>{p.text}</span>
                           <span style={{ color: '#555' }}> · </span>
                           <span style={{ color: '#888' }}>{p.meaning}</span>
                         </span>
@@ -1055,18 +1092,20 @@ function PhraseBreakdown() {
 
 // ─── High scores panel (Final Test + Typing) ───────────────────────────────────
 function levelKeyLabel(key) {
-  return key === 'all' ? 'All levels' : `Lv ${key.split(',').join(', ')}`;
+  const bare = key.replace(/^[a-z]+:/, '');
+  return bare === 'all' ? 'All levels' : `Lv ${bare.split(',').join(', ')}`;
 }
 
 // Flashcard high scores are tracked (see phraseFlashcardHighScores) but not
 // shown here — Flashcard is self-graded, so a "score" there is trivially
 // gameable and isn't a meaningful signal the way Typing/Final Test are.
-function HighScorePanel({ progress }) {
+function HighScorePanel({ progress, ps }) {
   const [open, setOpen] = useState(false);
   const testScores   = progress.phraseTestHighScores   || {};
   const typingScores = progress.phraseTypingHighScores || {};
-  const testLevels  = Object.keys(testScores).map(Number).sort((a, b) => a - b);
-  const typingKeys  = Object.keys(typingScores).sort();
+  // Only this script's scores (Arabic's live under "arabic:" keys)
+  const testLevels  = Object.keys(testScores).filter(ps.ownsScoreKey).sort();
+  const typingKeys  = Object.keys(typingScores).filter(ps.ownsScoreKey).sort();
 
   if (testLevels.length === 0 && typingKeys.length === 0) return null;
 
@@ -1081,7 +1120,7 @@ function HighScorePanel({ progress }) {
             const s = testScores[lvl];
             return (
               <li key={`test-${lvl}`}>
-                <Target size={13} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Final Test · Level {lvl}: {s.score} / {s.total} ({Math.round(s.pct * 100)}%)
+                <Target size={13} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Final Test · Level {String(lvl).replace(/^[a-z]+:/, '')}: {s.score} / {s.total} ({Math.round(s.pct * 100)}%)
               </li>
             );
           })}
@@ -1106,8 +1145,20 @@ const BASE_MODES = [
   { id: 'type',      label: 'Type',      icon: Keyboard },
 ];
 
-export default function CommonPhrases({ progress, initialMode = 'browse', onProgressUpdate }) {
+// Per-device preference (not synced): Arabic phrases with or without short vowels
+const VOWELS_KEY = 'phrases_show_vowels';
+function loadShowVowels() {
+  try { return localStorage.getItem(VOWELS_KEY) !== 'false'; } catch { return true; }
+}
+
+export default function CommonPhrases({ progress, initialMode = 'browse', onProgressUpdate, language = DEFAULT_LANGUAGE }) {
+  const ps = getScript(language).PHRASE_SET;
   const [mode, setMode] = useState(initialMode);
+  const [showVowels, setShowVowelsState] = useState(loadShowVowels);
+  function setShowVowels(v) {
+    setShowVowelsState(v);
+    try { localStorage.setItem(VOWELS_KEY, String(v)); } catch { /* storage unavailable: keep in memory */ }
+  }
   const phraseProgressRef = useRef(loadPhraseProgress());
   const prevUid = useRef(null);
 
@@ -1140,8 +1191,8 @@ export default function CommonPhrases({ progress, initialMode = 'browse', onProg
     savePhraseProgressToCloud(updated).catch(() => {});
   }
 
-  const highestLevel = getHighestUnlockedLevel(progress);
-  const pool         = getUnlockedPhrases(highestLevel);
+  const highestLevel = getHighestUnlockedLevel(progress, language);
+  const pool         = ps.phrases.filter(p => p.requiredLevel <= highestLevel);
 
   // Not gated on alphabet mastery or on having browsed every phrase card —
   // it doesn't unlock anything else anymore (Read mode has its own,
@@ -1149,29 +1200,36 @@ export default function CommonPhrases({ progress, initialMode = 'browse', onProg
   // Browse/Flashcard/Type, scoped to whatever's unlocked so far. Someone who
   // takes it early just gets a smaller, easier version, same as every other
   // mode on this page already scopes to `pool`.
-  const alreadyPassed = !!progress.phraseTestPassed;
+  const alreadyPassed = ps.testPassed(progress);
 
   const MODES = [...BASE_MODES, { id: 'test', label: alreadyPassed ? 'Test' : 'Final Test', icon: alreadyPassed ? Check : Target }];
 
-  if (highestLevel < 2) {
+  if (pool.length === 0) {
+    const firstLevel = Math.min(...ps.phrases.map(p => p.requiredLevel));
     return (
-      <div className="page">
+      <div className={`page lang-${language}`}>
         <h2 className="page-title"><MessagesSquare size={22} className="page-title-icon" /> Common Phrases</h2>
         <div className="empty-state">
-          Complete Level 1 to unlock your first phrases!
+          Your first phrases unlock at Level {firstLevel}. Keep learning letters!
         </div>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={`page lang-${language}`}>
       <div className="phrases-header">
         <h2 className="page-title"><MessagesSquare size={22} className="page-title-icon" /> Common Phrases</h2>
+        {ps.hasVowelToggle && (
+          <label className="vowel-toggle">
+            <input type="checkbox" checked={showVowels} onChange={e => setShowVowels(e.target.checked)} />
+            Show short vowels
+          </label>
+        )}
       </div>
 
-      {auth.currentUser?.email === ADMIN_EMAIL && <PhraseBreakdown />}
-      <HighScorePanel progress={progress} />
+      {auth.currentUser?.email === ADMIN_EMAIL && <PhraseBreakdown ps={ps} />}
+      <HighScorePanel progress={progress} ps={ps} />
 
       <div className="writing-mode-tabs" style={{marginBottom:'0.6rem'}}>
         {MODES.map(m => {
@@ -1189,18 +1247,18 @@ export default function CommonPhrases({ progress, initialMode = 'browse', onProg
       {pool.length > 0 && mode !== 'test' && (
         <p className="phrases-pool-info">
           {pool.length} phrase{pool.length !== 1 ? 's' : ''} available
-          {PHRASES.some(p => p.requiredLevel > highestLevel) && ` · unlock Level ${highestLevel + 1} for more`}
+          {ps.phrases.some(p => p.requiredLevel > highestLevel) && ` · unlock Level ${highestLevel + 1} for more`}
         </p>
       )}
 
       {mode === 'browse' && (
-        <BrowseMode key="browse" pool={pool} settings={progress.settings} newestLevel={highestLevel} />
+        <BrowseMode key="browse" pool={pool} settings={progress.settings} newestLevel={highestLevel} ps={ps} showVowels={showVowels} />
       )}
       {mode === 'flashcard' && (
-        <FlashcardMode key="flashcard" pool={pool} settings={progress.settings} onPhraseResult={onPhraseResult} progress={progress} onProgressUpdate={onProgressUpdate} />
+        <FlashcardMode key="flashcard" pool={pool} settings={progress.settings} onPhraseResult={onPhraseResult} progress={progress} onProgressUpdate={onProgressUpdate} ps={ps} showVowels={showVowels} />
       )}
       {mode === 'type' && (
-        <TypingMode key="type" pool={pool} settings={progress.settings} onPhraseResult={onPhraseResult} progress={progress} onProgressUpdate={onProgressUpdate} />
+        <TypingMode key="type" pool={pool} settings={progress.settings} onPhraseResult={onPhraseResult} progress={progress} onProgressUpdate={onProgressUpdate} ps={ps} language={language} showVowels={showVowels} />
       )}
       {mode === 'test' && (
         <PhraseTestMode
@@ -1212,6 +1270,9 @@ export default function CommonPhrases({ progress, initialMode = 'browse', onProg
           alreadyPassed={alreadyPassed}
           settings={progress.settings}
           highestLevel={highestLevel}
+          ps={ps}
+          language={language}
+          showVowels={showVowels}
         />
       )}
     </div>

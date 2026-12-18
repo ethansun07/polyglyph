@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { HelpCircle, Grid3x3, Eye, Volume2, Check, CheckCircle2, XCircle } from 'lucide-react';
-import { LEVELS, getAllChars } from '../data/fidel.js';
+import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
 import { isLevelUnlocked, recordAnswer } from '../utils/progress.js';
 import {
   weightedRandomPick,
@@ -12,6 +12,7 @@ import { playCharAudio } from '../utils/audio.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 import SessionSummary, { SESSION_SIZE } from './SessionSummary.jsx';
+import { BreakApartWord, getBreakApartWords } from './BreakApart.jsx';
 import ChartModal from './ChartModal.jsx';
 
 const QUIZ_MODES = [
@@ -19,13 +20,13 @@ const QUIZ_MODES = [
   { id: 'audio',   label: 'Audio',   icon: Volume2 },
 ];
 
-function buildPool(selectedLevels, unlockedLevels, includeExtended) {
+function buildPool(selectedLevels, unlockedLevels, includeExtended, script) {
   const unlockedNums = unlockedLevels.map(l => l.level);
   const activeNums = selectedLevels.size === 0
     ? unlockedNums
     : [...selectedLevels].filter(l => unlockedNums.includes(l));
-  return getAllChars(includeExtended).filter(c => {
-    const lvl = LEVELS.find(l => l.rowIds.includes(c.rowId));
+  return script.getAllChars(includeExtended).filter(c => {
+    const lvl = script.LEVELS.find(l => l.rowIds.includes(c.rowId));
     return lvl && activeNums.includes(lvl.level);
   });
 }
@@ -35,8 +36,22 @@ function pickMode(modes) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function buildQuestion(pool, questionPool, progress, modes) {
+// Arabic only: about 1 in 4 questions is a whole joined word to break apart
+// (see BreakApart.jsx), drawn from the levels being quizzed that have words.
+const WORD_QUESTION_SHARE = 0.25;
+
+function activeLevelNums(selectedLevels, unlockedLevels) {
+  const unlockedNums = unlockedLevels.map(l => l.level);
+  return selectedLevels.size === 0 ? unlockedNums : [...selectedLevels].filter(l => unlockedNums.includes(l));
+}
+
+function buildQuestion(pool, questionPool, progress, modes, words = [], lastWordId = null) {
   if (pool.length < 4) return null;
+  const wordPool = words.filter(w => w.id !== lastWordId);
+  if (wordPool.length > 0 && Math.random() < WORD_QUESTION_SHARE) {
+    // nonce: stable React key for this one question, even if the same word comes up again later
+    return { type: 'words', word: wordPool[Math.floor(Math.random() * wordPool.length)], nonce: Math.random() };
+  }
   const mode = pickMode(modes);
   if (mode === 'forward') {
     const char = weightedRandomPick(questionPool, progress);
@@ -58,9 +73,10 @@ function buildQuestion(pool, questionPool, progress, modes) {
   return { type: 'forward', char, choices: buildQuizChoices(char, pool) };
 }
 
-export default function QuizMode({ progress, onProgressUpdate, initialLevel, onDone }) {
+export default function QuizMode({ progress, onProgressUpdate, initialLevel, onDone, language = DEFAULT_LANGUAGE }) {
+  const script = getScript(language);
   // Frozen at session start — new chars don't enter the pool mid-quiz
-  const sessionUnlockedRef = useRef(LEVELS.filter(l => isLevelUnlocked(progress, l.level)));
+  const sessionUnlockedRef = useRef(script.LEVELS.filter(l => isLevelUnlocked(progress, l.level, language)));
   const [selectedLevels, setSelectedLevels] = useState(
     () => initialLevel ? new Set([initialLevel]) : new Set()
   );
@@ -81,8 +97,15 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
   seenInSessionRef.current = seenInSession;
 
   const includeExtended = progress?.settings?.extendedChars || false;
-  const pool = buildPool(selectedLevels, sessionUnlockedRef.current, includeExtended);
-  const [q, setQ] = useState(() => buildQuestion(pool, pool, progress, new Set(['forward'])));
+  const pool = buildPool(selectedLevels, sessionUnlockedRef.current, includeExtended, script);
+  // Words for whichever levels are being quizzed (empty for Amharic)
+  const wordsFor = levels => (script.splitWord
+    ? activeLevelNums(levels, sessionUnlockedRef.current).flatMap(l => getBreakApartWords(script, l))
+    : []);
+  const [q, setQ] = useState(() => buildQuestion(pool, pool, progress, new Set(['forward']), wordsFor(selectedLevels)));
+  const [wordResult, setWordResult] = useState(null); // null until the word is finished, then { missed }
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
 
   const settingsRef = useRef(progress.settings);
   settingsRef.current = progress.settings;
@@ -98,16 +121,35 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
     return () => clearTimeout(t);
   }, [q]);
 
-  const sessionCorrect = sessionLog.filter(e => e.wasCorrect).length;
-  const sessionTotal   = sessionLog.length;
+  // Per-letter entries from Break-it-apart words aren't separate questions
+  const sessionQuestions = sessionLog.filter(e => !e.letterOnly);
+  const sessionCorrect = sessionQuestions.filter(e => e.wasCorrect).length;
+  const sessionTotal   = sessionQuestions.length;
 
   function nextQuestion(updatedProgress, excludeId = null) {
-    const freshPool = buildPool(selectedLevelsRef.current, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false);
+    const freshPool = buildPool(selectedLevelsRef.current, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false, script);
     const seen = seenInSessionRef.current;
     const unseen = freshPool.filter(c => !seen.has(c.id) && c.id !== excludeId);
     const questionPool = unseen.length > 0 ? unseen : freshPool.filter(c => c.id !== excludeId);
-    setQ(buildQuestion(freshPool, questionPool, updatedProgress || progress, enabledModesRef.current));
+    setQ(buildQuestion(freshPool, questionPool, updatedProgress || progress, enabledModesRef.current,
+      wordsFor(selectedLevelsRef.current), q?.type === 'words' ? q.word.id : null));
     setSelected(null);
+    setWordResult(null);
+  }
+
+  // Break-it-apart word: each letter found counts toward mastering that exact
+  // shape (right only if found on the first tap), and the word as a whole
+  // counts as one of the session's questions.
+  function handleWordLetter(part, firstTry) {
+    progressRef.current = recordAnswer(progressRef.current, part.charId, firstTry, language);
+    onProgressUpdate(progressRef.current);
+    setSessionLog(log => [...log, { charId: part.charId, char: part.formChar, romanization: part.romanization, wasCorrect: firstTry, letterOnly: true }]);
+  }
+
+  function handleWordDone(missed) {
+    setWordResult({ missed });
+    setSelected('word-done');
+    setSessionLog(log => [...log, { charId: `word:${q.word.id}`, char: q.word.text, romanization: q.word.meaning, wasCorrect: !missed, isWord: true }]);
   }
 
   function handleForwardAnswer(choice) {
@@ -116,7 +158,7 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
     const wasCorrect = choice === q.char.romanization;
     setSessionLog(log => [...log, { charId: q.char.id, char: q.char.char, romanization: q.char.romanization, wasCorrect }]);
     setSeenInSession(s => { const n = new Set(s); n.add(q.char.id); return n; });
-    const updated = recordAnswer(progress, q.char.id, wasCorrect);
+    const updated = recordAnswer(progress, q.char.id, wasCorrect, language);
     onProgressUpdate(updated);
     if (wasCorrect) playCharAudio(q.char, progress.settings);
   }
@@ -127,14 +169,14 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
     const wasCorrect = charObj.id === q.char.id;
     setSessionLog(log => [...log, { charId: q.char.id, char: q.char.char, romanization: q.char.romanization, wasCorrect }]);
     setSeenInSession(s => { const n = new Set(s); n.add(q.char.id); return n; });
-    const updated = recordAnswer(progress, q.char.id, wasCorrect);
+    const updated = recordAnswer(progress, q.char.id, wasCorrect, language);
     onProgressUpdate(updated);
     if (wasCorrect) playCharAudio(q.char, progress.settings);
   }
 
   function handleNext() {
-    if (sessionLog.length >= SESSION_SIZE) { setShowSummary(true); return; }
-    nextQuestion(undefined, q.char.id);
+    if (sessionTotal >= SESSION_SIZE) { setShowSummary(true); return; }
+    nextQuestion(undefined, q.char?.id);
   }
 
   function toggleMode(m) {
@@ -143,21 +185,23 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
     if (next.has(m)) next.delete(m); else next.add(m);
     enabledModesRef.current = next;
     setEnabledModes(next);
-    const freshPool = buildPool(selectedLevelsRef.current, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false);
+    const freshPool = buildPool(selectedLevelsRef.current, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false, script);
     const seen = seenInSessionRef.current;
     const unseen = freshPool.filter(c => !seen.has(c.id));
     const questionPool = unseen.length > 0 ? unseen : freshPool;
-    setQ(buildQuestion(freshPool, questionPool, progress, next));
+    setQ(buildQuestion(freshPool, questionPool, progress, next, wordsFor(selectedLevelsRef.current)));
     setSelected(null);
+    setWordResult(null);
   }
 
   function toggleLevel(lvl) {
     setSelectedLevels(prev => {
       const next = new Set(prev);
       if (next.has(lvl)) next.delete(lvl); else next.add(lvl);
-      const freshPool = buildPool(next, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false);
-      setQ(buildQuestion(freshPool, freshPool, progress, enabledModesRef.current));
+      const freshPool = buildPool(next, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false, script);
+      setQ(buildQuestion(freshPool, freshPool, progress, enabledModesRef.current, wordsFor(next)));
       setSelected(null);
+      setWordResult(null);
       setSeenInSession(new Set());
       return next;
     });
@@ -166,21 +210,23 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
   function selectAll() {
     const empty = new Set();
     setSelectedLevels(empty);
-    const freshPool = buildPool(empty, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false);
-    setQ(buildQuestion(freshPool, freshPool, progress, enabledModesRef.current));
+    const freshPool = buildPool(empty, sessionUnlockedRef.current, settingsRef.current?.extendedChars || false, script);
+    setQ(buildQuestion(freshPool, freshPool, progress, enabledModesRef.current, wordsFor(empty)));
     setSelected(null);
+    setWordResult(null);
     setSeenInSession(new Set());
   }
 
   const currentType = q?.type;
   const answered = selected !== null;
   const wasCorrect = answered && (
-    currentType === 'forward' ? selected === q.char.romanization : selected === q.char.id
+    currentType === 'words' ? !wordResult?.missed
+      : currentType === 'forward' ? selected === q.char.romanization : selected === q.char.id
   );
-  const isLastQuestion = sessionLog.length >= SESSION_SIZE;
+  const isLastQuestion = sessionTotal >= SESSION_SIZE;
 
   useEnterKey(answered && !showChart && !showSummary, handleNext);
-  useChoiceKeys(!answered && !!q, q?.choices?.length ?? 0, i => {
+  useChoiceKeys(!answered && !!q && currentType !== 'words', q?.choices?.length ?? 0, i => {
     const choice = q.choices[i];
     if (currentType === 'forward') handleForwardAnswer(choice);
     else handleCharAnswer(choice);
@@ -199,8 +245,8 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
   }
 
   if (showSummary) {
-    const newlyUnlockedLevels = LEVELS
-      .filter(l => !sessionUnlockedRef.current.some(s => s.level === l.level) && isLevelUnlocked(progress, l.level))
+    const newlyUnlockedLevels = script.LEVELS
+      .filter(l => !sessionUnlockedRef.current.some(s => s.level === l.level) && isLevelUnlocked(progress, l.level, language))
       .map(l => l.level);
     return (
       <SessionSummary
@@ -208,14 +254,15 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
         preSessionProgress={preSessionProgress}
         currentProgress={progress}
         newlyUnlockedLevels={newlyUnlockedLevels}
+        language={language}
         onKeepGoing={() => {
           // Reset session snapshot so next session detects future unlocks correctly
-          sessionUnlockedRef.current = LEVELS.filter(l => isLevelUnlocked(progress, l.level));
+          sessionUnlockedRef.current = script.LEVELS.filter(l => isLevelUnlocked(progress, l.level, language));
           setPreSessionProgress(progress);
           setSessionLog([]);
           setShowSummary(false);
           setSeenInSession(new Set());
-          nextQuestion(progress, q.char.id);
+          nextQuestion(progress, q.char?.id);
         }}
         onDone={onDone}
       />
@@ -223,8 +270,8 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
   }
 
   return (
-    <div className="page quiz-page">
-      {showChart && <ChartModal progress={progress} onClose={() => setShowChart(false)} />}
+    <div className={`page quiz-page lang-${language}`}>
+      {showChart && <ChartModal progress={progress} onClose={() => setShowChart(false)} language={language} />}
       <div className="page-title-row">
         <h2 className="page-title"><HelpCircle size={22} className="page-title-icon" /> Quiz</h2>
         {answered && <button className="chart-peek-btn" onClick={() => setShowChart(true)}><Grid3x3 size={15} strokeWidth={2.25} /> Chart</button>}
@@ -276,7 +323,7 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
         <>
           <div className={`quiz-card ${answered ? (wasCorrect ? 'quiz-correct' : 'quiz-wrong') : ''}`}>
             <p className="quiz-prompt">What sound does this character make?</p>
-            <div className="quiz-char">{q.char.char}</div>
+            <div className="quiz-char" dir={script.dir}>{q.char.char}</div>
             {answered && (
               <button className="quiz-audio-btn" onClick={() => playCharAudio(q.char, progress.settings)}>
                 <Volume2 size={20} strokeWidth={2.25} />
@@ -301,13 +348,18 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
           {answered && (
             <div className={`feedback-box ${wasCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>
               {wasCorrect
-                ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Correct! {q.char.char} = {q.char.romanization}</>
-                : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Not quite. {q.char.char} = {q.char.romanization} (you chose "{selected}")</>
+                ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Correct! <bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization}</>
+                : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Not quite. <bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization} (you chose "{selected}")</>
               }
               {q.char.note && <p className="feedback-note">{q.char.note}</p>}
             </div>
           )}
         </>
+      )}
+
+      {/* Words (Arabic): break a joined word into its letters */}
+      {currentType === 'words' && (
+        <BreakApartWord key={q.nonce} script={script} word={q.word} onLetter={handleWordLetter} onDone={handleWordDone} />
       )}
 
       {/* Audio: hear sound → pick fidel */}
@@ -332,7 +384,7 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
               }
               return (
                 <button key={c.id} className={cls} onClick={() => handleCharAnswer(c)} disabled={answered}>
-                  <span className="choice-fidel-char">{c.char}</span>
+                  <span className="choice-fidel-char" dir={script.dir}>{c.char}</span>
                   {answered && <span className="choice-fidel-rom">{c.romanization}</span>}
                 </button>
               );
@@ -341,8 +393,8 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
           {answered && (
             <div className={`feedback-box ${wasCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>
               {wasCorrect
-                ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Correct! "{q.char.romanization}" = {q.char.char}</>
-                : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Not quite. "{q.char.romanization}" = {q.char.char}</>
+                ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Correct! "{q.char.romanization}" = <bdi dir={script.dir}>{q.char.char}</bdi></>
+                : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> Not quite. "{q.char.romanization}" = <bdi dir={script.dir}>{q.char.char}</bdi></>
               }
               {q.char.note && <p className="feedback-note">{q.char.note}</p>}
             </div>

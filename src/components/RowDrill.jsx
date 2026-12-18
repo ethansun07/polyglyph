@@ -5,14 +5,23 @@ import { playCharAudio } from '../utils/audio.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 
-function buildRounds(chars) {
+// A row normally drills its sounds (Amharic: lä lu li ...). If the row's
+// chars all share one sound — an Arabic letter's positional forms are all
+// "b" — that quiz is meaningless, so it drills which SHAPE each one is
+// (Isolated / Initial / Medial / Final) instead.
+function answerOf(char, byForm) {
+  return byForm ? char.formLabel : char.romanization;
+}
+
+function buildRounds(chars, byForm) {
   return shuffle([...chars]).map(char => {
-    return { char, choices: chars.map(c => c.romanization) };
+    return { char, choices: chars.map(c => answerOf(c, byForm)) };
   });
 }
 
-export default function RowDrill({ row, chars, progress, onClose }) {
-  const [rounds]            = useState(() => buildRounds(chars));
+export default function RowDrill({ row, chars, progress, onClose, dir = 'ltr' }) {
+  const byForm = new Set(chars.map(c => c.romanization)).size < chars.length && chars.every(c => c.formLabel);
+  const [rounds]            = useState(() => buildRounds(chars, byForm));
   const [idx, setIdx]       = useState(0);
   const [chosen, setChosen] = useState(null);
   const [score, setScore]   = useState(0);
@@ -28,7 +37,7 @@ export default function RowDrill({ row, chars, progress, onClose }) {
 
   function handleChoice(choice) {
     if (chosen !== null) return;
-    const isCorrect = choice === round.char.romanization;
+    const isCorrect = choice === answerOf(round.char, byForm);
     setChosen(choice);
     if (isCorrect) setScore(s => s + 1);
     playCharAudio(round.char, progress?.settings);
@@ -36,7 +45,7 @@ export default function RowDrill({ row, chars, progress, onClose }) {
 
   function getClass(choice) {
     if (chosen === null) return 'choice-btn';
-    if (choice === round.char.romanization) return 'choice-btn choice-correct';
+    if (choice === answerOf(round.char, byForm)) return 'choice-btn choice-correct';
     if (choice === chosen)                  return 'choice-btn choice-wrong';
     return 'choice-btn choice-dim';
   }
@@ -81,11 +90,12 @@ export default function RowDrill({ row, chars, progress, onClose }) {
             <div className="wr-counter">{idx + 1} / {total}</div>
 
             <div className={`wr-card ${chosen !== null ? 'wr-card-revealed' : ''}`}>
-              <div className="wr-word">{round.char.char}</div>
+              {byForm && <div className="wr-meaning">Which shape is this?</div>}
+              <div className="wr-word" dir={dir}>{round.char.char}</div>
               {chosen !== null && (
                 <div className="wr-reveal">
-                  <div className="wr-correct">{round.char.romanization}</div>
-                  <div className="wr-meaning">order {round.char.order} · {round.char.vowelHint}</div>
+                  <div className="wr-correct" style={byForm ? { fontFamily: 'var(--ui-font)' } : undefined}>{byForm ? `${round.char.formLabel} form` : round.char.romanization}</div>
+                  <div className="wr-meaning">{byForm ? round.char.vowelHint : `order ${round.char.order} · ${round.char.vowelHint}`}</div>
                 </div>
               )}
             </div>

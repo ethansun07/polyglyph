@@ -30,7 +30,16 @@ if (missing.length === 0) {
 
 const URL = `https://texttospeech.googleapis.com/v1/text:synthesize?key=${API_KEY}`;
 
-async function synthesize({ path, text }) {
+// Every entry defaults to Amharic (missing-audio.json's older entry kinds
+// never set `language` at all) — only Arabic characters set it explicitly.
+// Add a new script's voice here when it gets real content; nothing else in
+// this file needs to change.
+const VOICE = {
+  amharic: { languageCode: 'am-ET', ssmlGender: 'FEMALE' },
+  arabic:  { languageCode: 'ar-XA', ssmlGender: 'FEMALE' },
+};
+
+async function synthesize({ path, text, language }) {
   const outPath = join(AUDIO, path);
   if (existsSync(outPath)) { console.log(`SKIP ${path}`); return; }
   mkdirSync(dirname(outPath), { recursive: true });
@@ -40,7 +49,7 @@ async function synthesize({ path, text }) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       input: { text },
-      voice: { languageCode: 'am-ET', ssmlGender: 'FEMALE' },
+      voice: VOICE[language] || VOICE.amharic,
       audioConfig: { audioEncoding: 'MP3', speakingRate: 0.85 },
     }),
   });

@@ -3,4 +3,4 @@
 // browser-tab <title> (injected into index.html at build time by
 // vite.config.js) all read from this file.
 export const SITE_NAME = 'Scripts by Sun';
-export const SITE_TAGLINE = 'Learn the Ethiopian Script';
+export const SITE_TAGLINE = 'Learn to read the world.';

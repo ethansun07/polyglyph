@@ -307,7 +307,8 @@ function StoryCard({ story, settings, read, onRead, bookmarked, onToggleBookmark
 // alphabet, so this only blocks brand-new learners — see LOG.md for why a
 // full re-gate replaced the earlier "no gate at all" version.
 function LockedScreen({ progress }) {
-  const currentLevel = getHighestUnlockedLevel(progress);
+  // Read mode content is Amharic-only in v1 (see STATE.md).
+  const currentLevel = getHighestUnlockedLevel(progress, 'amharic');
   return (
     <div className="read-locked">
       <div className="read-locked-icon"><Lock size={45} strokeWidth={1.75} /></div>

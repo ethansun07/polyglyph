@@ -10,7 +10,15 @@ function buildQueue(words) {
   return shuffleArray(words).slice(0, SESSION_SIZE);
 }
 
-export default function WordReadingExercise({ level, words, allWords, onClose, audioEnabled, initialScope = 'level' }) {
+// levelWords.js's (Amharic) entries use `amharic`; arabicLevelWords.js's use
+// `text` — rather than rename Amharic's field on 137 already-working
+// entries (real regression risk for zero benefit), this component just
+// looks for either name.
+function getWordText(word) {
+  return word.amharic ?? word.text;
+}
+
+export default function WordReadingExercise({ level, words, allWords, onClose, audioEnabled, initialScope = 'level', dir = 'ltr' }) {
   const [scope, setScope]       = useState(initialScope);
   const [queue, setQueue]       = useState(() => buildQueue(initialScope === 'all' ? allWords : words));
   const [total, setTotal]       = useState(SESSION_SIZE);
@@ -43,12 +51,12 @@ export default function WordReadingExercise({ level, words, allWords, onClose, a
 
   function grade(correct) {
     if (correct) {
-      const firstTry = !wrongIds.has(word.amharic);
+      const firstTry = !wrongIds.has(word.id);
       if (firstTry) setScore(s => s + 1);
       if (queue.length === 1) { setDone(true); return; }
       setQueue(q => q.slice(1));
     } else {
-      setWrongIds(prev => new Set([...prev, word.amharic]));
+      setWrongIds(prev => new Set([...prev, word.id]));
       setQueue(q => [...q.slice(1), q[0]]);
     }
     setRevealed(false);
@@ -107,8 +115,8 @@ export default function WordReadingExercise({ level, words, allWords, onClose, a
             <div className="wr-counter">{score} / {total}</div>
 
             <div className={`wr-card ${revealed ? 'wr-card-revealed' : ''}`}>
-              {wrongIds.has(word.amharic) && <span className="retry-badge"><Undo2 size={11} strokeWidth={2.25} /> retry</span>}
-              <div className="wr-word">{word.amharic}</div>
+              {wrongIds.has(word.id) && <span className="retry-badge"><Undo2 size={11} strokeWidth={2.25} /> retry</span>}
+              <div className="wr-word" dir={dir}>{getWordText(word)}</div>
 
               {!revealed && (
                 <p className="wr-flip-hint">say it aloud, then reveal</p>

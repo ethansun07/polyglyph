@@ -3,7 +3,7 @@ import {
   X, Undo2, Trash2, Star, Volume2, Grid3x3, Check, XCircle, CheckCircle2,
   Lock, Copy, PenLine,
 } from 'lucide-react';
-import { LEVELS, FIDEL_ROWS, getAllChars } from '../data/fidel.js';
+import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
 import { isLevelUnlocked } from '../utils/progress.js';
 import {
   loadWritingProgress, saveWritingProgress,
@@ -21,17 +21,17 @@ import { useEnterKey } from '../utils/useEnterKey.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 // selectedLevels: Set<number> — empty means "all unlocked"
-function buildPool(recognitionProgress, selectedLevels) {
-  const unlockedNums = LEVELS
-    .filter(l => isLevelUnlocked(recognitionProgress, l.level))
+function buildPool(recognitionProgress, selectedLevels, script, language) {
+  const unlockedNums = script.LEVELS
+    .filter(l => isLevelUnlocked(recognitionProgress, l.level, language))
     .map(l => l.level);
 
   const activeNums = selectedLevels.size === 0
     ? unlockedNums
     : [...selectedLevels].filter(l => unlockedNums.includes(l));
 
-  return getAllChars().filter(c => {
-    const lvl = LEVELS.find(l => l.rowIds.includes(c.rowId));
+  return script.getAllChars().filter(c => {
+    const lvl = script.LEVELS.find(l => l.rowIds.includes(c.rowId));
     return lvl && activeNums.includes(lvl.level);
   });
 }
@@ -52,13 +52,13 @@ function CanvasToolbar({ onClear, onUndo, hasStrokes, extra }) {
 }
 
 // ─── Copy Mode ────────────────────────────────────────────────────────────────
-function CopyMode({ chars, writingProgress, settings }) {
+function CopyMode({ chars, writingProgress, settings, script }) {
   const [selectedRows, setSelectedRows] = useState(() => new Set());
   const [idx, setIdx]                 = useState(0);
   const [strokes, setStrokes]         = useState([]);
 
   const rowIds = [...new Set(chars.map(c => c.rowId))];
-  const rows   = rowIds.map(id => FIDEL_ROWS.find(r => r.id === id)).filter(Boolean);
+  const rows   = rowIds.map(id => script.getRowById(id)).filter(Boolean);
 
   const activeChars = selectedRows.size === 0 ? chars : chars.filter(c => selectedRows.has(c.rowId));
   const char = activeChars[idx % activeChars.length];
@@ -106,7 +106,7 @@ function CopyMode({ chars, writingProgress, settings }) {
       </div>
 
       <div className="writing-char-info">
-        <span className="wci-char">{char?.char}</span>
+        <span className="wci-char" dir={script.dir}>{char?.char}</span>
         <span className="wci-rom">{char?.romanization}</span>
         {mastered && <span className="wci-badge wci-mastered"><Star size={12} strokeWidth={2.25} /> Mastered</span>}
       </div>
@@ -223,16 +223,22 @@ function WritingSessionSummary({ sessionLog, preProgress, currentProgress, onKee
 }
 
 // ─── Writing Quiz Mode ────────────────────────────────────────────────────────
-// Filter to chars with unique romanizations — ambiguous ones (ሀ/ኸ share "hä")
-// can't be fairly quizzed by romanization prompt, same logic as pickReverseChar.
+// Chars whose romanization collides with another char's (ሀ/ኸ both "hä"; every
+// Arabic letter's 4 positional forms all share one romanization by design)
+// can't be fairly quizzed by a bare romanization prompt — which of the tied
+// characters is "the" answer? Dedupe down to one representative per distinct
+// sound instead of dropping the whole group, preferring the lowest `order`
+// (1st/Isolated form) as the canonical one to write.
 function unambiguousChars(chars) {
-  const romCount = {};
-  for (const c of chars) romCount[c.romanization] = (romCount[c.romanization] || 0) + 1;
-  const filtered = chars.filter(c => romCount[c.romanization] === 1);
-  return filtered.length > 0 ? filtered : chars;
+  const byRom = new Map();
+  for (const c of chars) {
+    const existing = byRom.get(c.romanization);
+    if (!existing || c.order < existing.order) byRom.set(c.romanization, c);
+  }
+  return [...byRom.values()];
 }
 
-function WritingQuizMode({ chars, writingProgress, onResultSaved, recognitionProgress, settings }) {
+function WritingQuizMode({ chars, writingProgress, onResultSaved, recognitionProgress, settings, script, language }) {
   const quizChars = unambiguousChars(chars);
   const [strokes, setStrokes]     = useState([]);
   const [revealed, setRevealed]   = useState(false);
@@ -302,7 +308,7 @@ function WritingQuizMode({ chars, writingProgress, onResultSaved, recognitionPro
 
   return (
     <div className="writing-mode-content writing-quiz-page">
-      {showChart && <WritingChartModal writingProgress={writingProgress} recognitionProgress={recognitionProgress} settings={settings} onClose={() => setShowChart(false)} />}
+      {showChart && <WritingChartModal writingProgress={writingProgress} recognitionProgress={recognitionProgress} settings={settings} onClose={() => setShowChart(false)} script={script} language={language} />}
 
       <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', width:'100%'}}>
         <div className="session-progress-pill">{qNum}/{WRITING_SESSION_SIZE}</div>
@@ -320,7 +326,7 @@ function WritingQuizMode({ chars, writingProgress, onResultSaved, recognitionPro
         {revealed && (
           <div className="wq-answer-reveal">
             <span className="wq-answer-label">Answer:</span>
-            <span className="wq-answer-char">{char.char}</span>
+            <span className="wq-answer-char" dir={script.dir}>{char.char}</span>
           </div>
         )}
       </div>
@@ -360,9 +366,9 @@ function WritingQuizMode({ chars, writingProgress, onResultSaved, recognitionPro
 }
 
 // ─── Writing Progress Grid ────────────────────────────────────────────────────
-function WritingProgressGrid({ writingProgress, recognitionProgress, settings }) {
-  const unlockedNums = LEVELS
-    .filter(l => isLevelUnlocked(recognitionProgress, l.level))
+function WritingProgressGrid({ writingProgress, recognitionProgress, settings, script, language }) {
+  const unlockedNums = script.LEVELS
+    .filter(l => isLevelUnlocked(recognitionProgress, l.level, language))
     .map(l => l.level);
 
   return (
@@ -374,9 +380,9 @@ function WritingProgressGrid({ writingProgress, recognitionProgress, settings })
         <span className="wp-legend-item"><span className="wp-legend-dot wp-dot-mastered" />Mastered</span>
       </div>
 
-      {LEVELS.map(lvl => {
+      {script.LEVELS.map(lvl => {
         const unlocked = unlockedNums.includes(lvl.level);
-        const lvlRows = FIDEL_ROWS.filter(r => lvl.rowIds.includes(r.id));
+        const lvlRows = script.ROWS.filter(r => lvl.rowIds.includes(r.id));
         return (
           <div key={lvl.level} className={`chart-level ${unlocked ? '' : 'chart-level-locked'}`}>
             <div className="chart-level-header">
@@ -388,12 +394,12 @@ function WritingProgressGrid({ writingProgress, recognitionProgress, settings })
               {lvlRows.map(row => (
                 <div key={row.id} className="chart-row">
                   <div className="chart-row-label">
-                    <span className="chart-row-base">{row.baseName}</span>
-                    <span className="chart-row-id">{row.romanizations[0]}</span>
+                    <span className="chart-row-base" dir={script.dir}>{row.baseName}</span>
+                    <span className="chart-row-id">{row.forms[0].romanization}</span>
                   </div>
                   <div className="chart-row-cells">
-                    {row.chars.map((char, i) => {
-                      const charId = `${row.id}_${i + 1}`;
+                    {row.forms.map(({ char, romanization, order }) => {
+                      const charId = `${row.id}_${order}`;
                       const ws = getWritingState(writingProgress, charId);
                       const mastered = unlocked && isWritingMastered(writingProgress, charId);
                       const attempted = unlocked && ws.attempts > 0 && !mastered;
@@ -403,10 +409,10 @@ function WritingProgressGrid({ writingProgress, recognitionProgress, settings })
                           key={charId}
                           className={`chart-cell ${!unlocked ? 'chart-cell-locked' : mastered ? 'wg-cell-mastered' : attempted ? 'wg-cell-attempted' : ''}`}
                           disabled={!unlocked}
-                          onClick={() => unlocked && playCharAudio({ char, romanization: row.romanizations[i], rowId: row.id, order: i + 1 }, settings)}
+                          onClick={() => unlocked && playCharAudio({ char, romanization, rowId: row.id, order, language: script.id, audioText: script.getAudioText?.(row) }, settings)}
                         >
-                          <span className="chart-cell-char">{char}</span>
-                          <span className="chart-cell-rom">{row.romanizations[i]}</span>
+                          <span className="chart-cell-char" dir={script.dir}>{char}</span>
+                          <span className="chart-cell-rom">{romanization}</span>
                           {mastered && <span className="chart-cell-star"><Star size={11} strokeWidth={2.25} fill="currentColor" /></span>}
                           {attempted && (
                             <div className="chart-cell-bar">
@@ -431,7 +437,7 @@ function WritingProgressGrid({ writingProgress, recognitionProgress, settings })
 }
 
 // ─── Writing Chart Modal ──────────────────────────────────────────────────────
-function WritingChartModal({ writingProgress, recognitionProgress, settings, onClose }) {
+function WritingChartModal({ writingProgress, recognitionProgress, settings, onClose, script, language }) {
   useEffect(() => {
     function onKey(e) { if (e.key === 'Escape') onClose(); }
     window.addEventListener('keydown', onKey);
@@ -446,6 +452,8 @@ function WritingChartModal({ writingProgress, recognitionProgress, settings, onC
           writingProgress={writingProgress}
           recognitionProgress={recognitionProgress}
           settings={settings}
+          script={script}
+          language={language}
         />
       </div>
     </div>
@@ -459,7 +467,8 @@ const MODES = [
   { id: 'progress', label: 'Progress', icon: Grid3x3 },
 ];
 
-export default function WritingPractice({ progress, initialMode = 'copy' }) {
+export default function WritingPractice({ progress, initialMode = 'copy', language = DEFAULT_LANGUAGE }) {
+  const script = getScript(language);
   const [mode, setMode]                       = useState(initialMode);
   const [selectedLevels, setSelectedLevels]   = useState(() => new Set());
   const [writingProgress, setWritingProgress] = useState(() => loadWritingProgress());
@@ -487,8 +496,8 @@ export default function WritingPractice({ progress, initialMode = 'copy' }) {
     });
   }, []);
 
-  const unlockedLevels = LEVELS.filter(l => isLevelUnlocked(progress, l.level));
-  const pool = buildPool(progress, selectedLevels);
+  const unlockedLevels = script.LEVELS.filter(l => isLevelUnlocked(progress, l.level, language));
+  const pool = buildPool(progress, selectedLevels, script, language);
 
   const stats = getWritingStats(pool, writingProgress);
 
@@ -521,7 +530,7 @@ export default function WritingPractice({ progress, initialMode = 'copy' }) {
   }
 
   return (
-    <div className="page">
+    <div className={`page lang-${language}`}>
       <h2 className="page-title"><PenLine size={22} className="page-title-icon" /> Writing Practice</h2>
 
       {/* Mode tabs */}
@@ -576,21 +585,24 @@ export default function WritingPractice({ progress, initialMode = 'copy' }) {
       {/* Sub-mode */}
       {mode === 'copy' && (
         <CopyMode
-          key={`copy-${[...selectedLevels].sort().join(',') || 'all'}`}
+          key={`copy-${language}-${[...selectedLevels].sort().join(',') || 'all'}`}
           chars={pool}
           writingProgress={writingProgress}
           recognitionProgress={progress}
           settings={progress.settings}
+          script={script}
         />
       )}
       {mode === 'quiz' && (
         <WritingQuizMode
-          key={`quiz-${[...selectedLevels].sort().join(',') || 'all'}`}
+          key={`quiz-${language}-${[...selectedLevels].sort().join(',') || 'all'}`}
           chars={pool}
           writingProgress={writingProgress}
           onResultSaved={handleResultSaved}
           recognitionProgress={progress}
           settings={progress.settings}
+          script={script}
+          language={language}
         />
       )}
       {mode === 'progress' && (
@@ -598,6 +610,8 @@ export default function WritingPractice({ progress, initialMode = 'copy' }) {
           writingProgress={writingProgress}
           recognitionProgress={progress}
           settings={progress.settings}
+          script={script}
+          language={language}
         />
       )}
     </div>

@@ -28,8 +28,70 @@
   --nav-h:          56px;
   --header-h:       52px;
   --fidel-font:     'Noto Sans Ethiopic', 'Abyssinica SIL', serif;
-  --ui-font:        'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Inter has no Arabic/Ethiopic glyphs, so Arabic or Fidel inside English
+     UI text (tips, notes, intro cards) falls through to these instead of a
+     tiny system fallback. Latin text is unaffected. */
+  --ui-font:        'Inter', 'Noto Naskh Arabic', 'Noto Sans Ethiopic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Dashboard's Ethiopian-flag-derived decorative accents (hero stripe,
+     stat-card top borders/icons, active level-card edge, level progress
+     bar) — named generically so a script's theme can swap all of them at
+     once instead of a scatter of literal hex values. Amharic's values here
+     are exactly the flag hex codes this UI always used. */
+  --flag-1:        #078930; /* green */
+  --flag-1-light:  #5aad76;
+  --flag-2:        #FCDD09; /* yellow */
+  --flag-3:        #DA121A; /* red */
+  --flag-4:        #0F47AF; /* blue */
 }
+
+/* Per-script theme override — wrap the app shell in .lang-{language} (see
+   src/data/scripts.js) to re-skin both the font (every `--fidel-font`
+   reference: glyph displays, quiz choices, writing canvas prompt, etc.)
+   and the brand palette in one place. Amharic keeps the :root defaults
+   (this app's original look), so only non-default scripts need an entry
+   here. Arabic's palette draws from the pan-Arab colors (green/white/
+   black/red — shared across the Jordanian, Palestinian, Sudanese, Kuwaiti,
+   UAE, Syrian, Iraqi flags, not any one nation's) rather than a re-tinted
+   copy of Ethiopia's green/gold/red. Green and red are the exact values
+   from schemecolor's "Arabic Colors" palette (#007A3D / #CE1225). Black
+   and red are secondary accents (flag stripe, one stat card, one button)
+   rather than black leading the whole header/nav, which read as too
+   harsh. */
+.lang-arabic {
+  --fidel-font:     'Noto Naskh Arabic', serif;
+  --primary:        #007A3D;
+  --primary-light:  #2e9a63;
+  --primary-dark:   #004d26;
+  --green:          #007A3D;
+  --green-light:    #e6f3ec;
+  /* --accent/--gold drive "mastery" stars/badges everywhere in the app, not
+     just Dashboard — kept as their own family in the first two passes to
+     avoid colliding with --red's "wrong answer" meaning, but that still
+     read as a 5th, off-palette hue muddying the "Lesson" button's
+     primary→accent gradient. Reusing the lighter green here keeps mastery
+     visually distinct from the darker primary green (still not the same
+     as --red, so no collision) while actually staying inside green/black/
+     red/gray instead of introducing amber. */
+  --accent:         #2e9a63;
+  --gold:           #2e9a63;
+  --gold-light:     #e6f3ec;
+  --shadow-xl:      0 10px 32px rgba(0,122,61,0.26);
+  --flag-1:         #007A3D; /* green */
+  --flag-1-light:   #2e9a63;
+  --flag-2:         #000000; /* black */
+  --flag-3:         #CE1225; /* red */
+  --flag-4:         #6b6b70; /* neutral gray, stands in for "white" (invisible as a border on a light page) */
+}
+/* Dashboard's Quick Start row shows up to 4 of these at once (Lesson/
+   Writing Quiz/Read Practice/Flashcards). Each takes one of the four
+   pan-Arab colors (green/black/red/white, exact values from schemecolor's
+   "Arabic Colors" palette) so the row reads as the flag itself. White gets
+   a green outline since a plain white button vanishes on the light page. */
+.lang-arabic .btn-eth-green  { background: linear-gradient(135deg, #2e9a63 0%, #007A3D 60%, #004d26 100%); } /* Lesson */
+.lang-arabic .btn-eth-yellow { background: linear-gradient(135deg, #3a3a3c 0%, #1a1a1a 55%, #000000 100%); } /* Writing Quiz */
+.lang-arabic .btn-eth-red    { background: linear-gradient(135deg, #e04a55 0%, #CE1225 60%, #8e0c19 100%); } /* Read Practice */
+.lang-arabic .btn-eth-blue   { background: #FFFFFF; color: #007A3D; box-shadow: inset 0 0 0 2px #007A3D, var(--shadow-sm); } /* Flashcards */
 
 /* ─── Reset / Base ────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -108,6 +170,57 @@ a { color: var(--primary); }
   gap: 3px;
   color: #ffb020;
 }
+
+/* Header language switcher — scales to any number of registered scripts
+   (src/data/scripts.js's SCRIPTS), not just a 2-way toggle. */
+.header-lang { position: relative; }
+.header-lang-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255,255,255,0.15);
+  border: none;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+.header-lang-btn:hover { background: rgba(255,255,255,0.25); }
+.header-lang-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+}
+.header-lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 151;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  min-width: 160px;
+  overflow: hidden;
+}
+.header-lang-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.9rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.header-lang-menu-item:hover { background: var(--bg); }
+.header-lang-menu-item.active { color: var(--primary); font-weight: 600; }
 
 /* Auth */
 .auth-signin-btn {
@@ -264,6 +377,56 @@ a { color: var(--primary); }
 .nav-sheet-item:active { background: var(--bg); }
 .nav-sheet-item.nav-active { background: var(--green-light); border-bottom-color: transparent; }
 
+/* ─── First-run language picker ────────────────────────────────────────────── */
+.lang-picker-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(3px);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+.lang-picker-sheet {
+  background: var(--surface);
+  width: 100%;
+  max-width: 420px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 1.75rem 1.5rem;
+  text-align: center;
+  animation: nav-sheet-in 0.22s cubic-bezier(.2,.8,.2,1);
+}
+.lang-picker-icon { color: var(--primary); margin-bottom: 0.5rem; }
+.lang-picker-title { font-size: 1.15rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
+.lang-picker-sub { font-size: 0.85rem; color: var(--text-sec); margin-bottom: 1.25rem; }
+.lang-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.75rem;
+}
+.lang-picker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.25rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.lang-picker-card:hover {
+  border-color: var(--primary-light);
+  background: var(--green-light);
+  transform: translateY(-2px);
+}
+.lang-picker-flag { font-size: 2.4rem; line-height: 1; }
+.lang-picker-label { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+
 /* On phones, the extra nav items live in the "More" sheet instead of the
    bar. On wider screens there's room to just show everything, old-style,
    so these reveal and the More button/sheet trigger hides. */
@@ -315,17 +478,24 @@ a { color: var(--primary); }
 
 /* ─── Dashboard ───────────────────────────────────────────────────────────── */
 
-/* Dashboard — Ethiopian flag theme */
+/* Was a hardcoded green→red gradient regardless of active script — a
+   literal green+red blend also reads muddy/brownish right at the text
+   midpoint, which is exactly what made "Polyglyph" look olive-brown in
+   every screenshot (Amharic included, just not noticed since green+red
+   are 2 of its 3 flag colors so it still read as "on brand"). A same-hue
+   dark→mid gradient using each script's own --primary is both properly
+   themed and doesn't have that muddy-midpoint problem. */
 .dashboard-page .hero-title {
-  background: linear-gradient(135deg, #0d5c2e 0%, #8b0d10 100%);
+  background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-.dashboard-page .section-title { color: #078930; }
+.dashboard-page .section-title { color: var(--flag-1); }
 
-/* Flag stripe decoration under the hero title */
+/* Flag stripe decoration under the hero title — script-themed via --flag-*
+   (see :root/.lang-arabic above), not a literal flag reproduction. */
 .hero-flag-stripe {
   display: flex;
   flex-direction: column;
@@ -338,26 +508,26 @@ a { color: var(--primary); }
   box-shadow: var(--shadow-sm);
 }
 .hero-flag-stripe span { flex: 1; }
-.hero-flag-stripe span:nth-child(1) { background: #078930; }
-.hero-flag-stripe span:nth-child(2) { background: #FCDD09; }
-.hero-flag-stripe span:nth-child(3) { background: #DA121A; }
+.hero-flag-stripe span:nth-child(1) { background: var(--flag-1); }
+.hero-flag-stripe span:nth-child(2) { background: var(--flag-2); }
+.hero-flag-stripe span:nth-child(3) { background: var(--flag-3); }
 
 /* Stat cards — distinct top borders per card, icon tinted to match */
 .dashboard-page .stat-card { border-top: 3px solid transparent; }
-.dashboard-page .stat-card:nth-child(1) { border-top-color: #DA121A; }
-.dashboard-page .stat-card:nth-child(1) .stat-icon { color: #DA121A; }
+.dashboard-page .stat-card:nth-child(1) { border-top-color: var(--flag-3); }
+.dashboard-page .stat-card:nth-child(1) .stat-icon { color: var(--flag-3); }
 .dashboard-page .stat-card:nth-child(2) { border-top-color: var(--gold); }
 .dashboard-page .stat-card:nth-child(2) .stat-icon { color: var(--gold); }
-.dashboard-page .stat-card:nth-child(3) { border-top-color: #078930; }
-.dashboard-page .stat-card:nth-child(3) .stat-icon { color: #078930; }
-.dashboard-page .stat-card:nth-child(4) { border-top-color: #0F47AF; }
-.dashboard-page .stat-card:nth-child(4) .stat-icon { color: #0F47AF; }
+.dashboard-page .stat-card:nth-child(3) { border-top-color: var(--flag-1); }
+.dashboard-page .stat-card:nth-child(3) .stat-icon { color: var(--flag-1); }
+.dashboard-page .stat-card:nth-child(4) { border-top-color: var(--flag-4); }
+.dashboard-page .stat-card:nth-child(4) .stat-icon { color: var(--flag-4); }
 
-/* Unlocked level cards — green left accent */
-.dashboard-page .level-card:not(.level-locked) { border-left: 4px solid #078930; }
+/* Unlocked level cards — accent left border */
+.dashboard-page .level-card:not(.level-locked) { border-left: 4px solid var(--flag-1); }
 
-/* Progress bar — green on dashboard */
-.dashboard-page .progress-bar-fill { background: linear-gradient(90deg, #078930, #5aad76); }
+/* Progress bar — accent gradient on dashboard */
+.dashboard-page .progress-bar-fill { background: linear-gradient(90deg, var(--flag-1), var(--flag-1-light)); }
 
 .dashboard-hero {
   text-align: center;
@@ -445,6 +615,31 @@ a { color: var(--primary); }
 .btn-xl:hover:not(:disabled) { transform: translateY(-2px); }
 .btn-xl-label { display: flex; align-items: center; gap: 0.35rem; }
 .btn-sub { font-size: 0.7rem; font-weight: 400; opacity: 0.85; }
+/* "Start here" pointer for brand-new learners (Dashboard isNewLearner) */
+.quickstart-btns .btn-xl { position: relative; }
+.start-here-tag {
+  position: absolute;
+  top: -0.55rem;
+  right: 0.6rem;
+  background: var(--surface);
+  color: var(--primary-dark);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 99px;
+  box-shadow: 0 0 0 1.5px var(--primary), var(--shadow-sm);
+}
+.start-here-hint {
+  font-size: 0.8rem;
+  color: var(--primary-dark);
+  background: var(--green-light);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.7rem;
+  margin-top: 0.7rem;
+  line-height: 1.4;
+}
 
 .btn-next {
   display: block;
@@ -622,7 +817,7 @@ a { color: var(--primary); }
 /* ─── Learn Mode ──────────────────────────────────────────────────────────── */
 .tip-box {
   background: var(--gold-light);
-  border: 1px solid #ffe082;
+  border: 1px solid var(--gold);
   border-radius: var(--radius-sm);
   padding: 0.7rem 1rem;
   margin-bottom: 1rem;
@@ -1104,7 +1299,7 @@ a { color: var(--primary); }
 .chart-cell-seen    { background: var(--green-light); }
 .chart-cell-mastered {
   background: var(--gold-light);
-  border-color: #d4b840;
+  border-color: var(--gold);
 }
 .chart-cell-mastered .chart-cell-char { color: var(--gold); }
 
@@ -1521,7 +1716,18 @@ code {
 }
 
 /* ─── Common Phrases ──────────────────────────────────────────────────────── */
-.phrases-header        { margin-bottom: 0.5rem; }
+.phrases-header        { margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.vowel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-sec);
+  cursor: pointer;
+  user-select: none;
+}
+.vowel-toggle input { accent-color: var(--primary); width: 1rem; height: 1rem; }
 .phrases-reward-label  { font-size: 0.78rem; color: var(--gold); font-weight: 600; margin-top: 2px; }
 .phrases-pool-info     { font-size: 0.78rem; color: var(--text-sec); margin-bottom: 0.6rem; }
 
@@ -2752,7 +2958,7 @@ code {
   box-shadow: none;
 }
 .btn-read:hover:not(:disabled) {
-  background: #EEF0FC;
+  background: var(--green-light);
   border-color: var(--primary);
 }
 
@@ -2802,15 +3008,15 @@ code {
 }
 .mg-card:hover:not(.mg-selected):not(.mg-gone) {
   border-color: var(--primary-light);
-  background: #EEF0FC;
+  background: var(--green-light);
 }
-.mg-amharic {
+.mg-script {
   font-family: var(--fidel-font);
   font-size: 1.8rem;
 }
 .mg-selected {
   border-color: var(--primary) !important;
-  background: #EEF0FC !important;
+  background: var(--green-light) !important;
   transform: scale(1.05);
 }
 .mg-flash-correct {
@@ -3008,6 +3214,214 @@ code {
   width: 100%;
 }
 .lesson-teach-actions .btn { flex: 1; }
+
+/* ─── Level 1 "how the forms work" intro (LessonMode FormsIntroStep) ────── */
+.form-label-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary-dark);
+  background: var(--green-light);
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  margin-top: 0.1rem;
+}
+.connect-card { gap: 0.6rem; padding: 1.25rem 1rem; }
+.connect-title { font-size: 1.1rem; font-weight: 700; color: var(--primary-dark); }
+.connect-text {
+  font-size: 0.88rem;
+  color: var(--text-sec);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 34ch;
+}
+.connect-forms, .connect-parts {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.2rem;
+  padding: 0.5rem 0.6rem 0.45rem;
+  background: var(--green-light);
+  border-radius: var(--radius-sm);
+}
+.connect-form-char { font-family: var(--fidel-font); font-size: 2.2rem; line-height: 1.4; color: var(--text); }
+.connect-form-label { font-size: 0.72rem; font-weight: 600; color: var(--primary); }
+.connect-form-rom { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.connect-form-base { font-family: var(--fidel-font); font-size: 0.95rem; color: var(--text-dim); }
+.connect-plus { font-size: 1.1rem; color: var(--text-dim); }
+.connect-word { font-family: var(--fidel-font); font-size: 4.2rem; line-height: 1.3; color: var(--text); }
+.connect-group { display: flex; justify-content: center; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.2rem; }
+.connect-group-letter {
+  font-family: var(--fidel-font);
+  font-size: 1.6rem;
+  line-height: 1;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--border);
+  color: var(--text-sec);
+}
+.connect-group-letter.cgl-known { border: 1.5px solid var(--primary); background: var(--green-light); color: var(--text); }
+.connect-group-text { font-size: 0.82rem; }
+.forms-refresh-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: center;
+  background: none;
+  border: none;
+  padding: 0.2rem 0.4rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.nonconnector-tag {
+  font-size: 0.82rem;
+  color: var(--text-sec);
+  border: 1.5px dashed var(--primary-light);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.7rem;
+  margin-bottom: 0.5rem;
+  text-align: center;
+}
+.nonconnector-tag b { color: var(--primary-dark); }
+.connect-meaning { font-size: 0.9rem; color: var(--text-sec); font-style: italic; margin-top: -0.4rem; }
+
+/* ─── Break it apart (BreakApart.jsx) ─────────────────────────────────────── */
+.ba-card { gap: 0.9rem; padding: 1.4rem 1rem 1.2rem; }
+.ba-word {
+  font-family: var(--fidel-font);
+  font-size: 4.4rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.ba-word .ba-found { color: var(--primary); }
+.ba-word .ba-next { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
+.ba-slots { display: flex; justify-content: center; gap: 0.45rem; }
+.ba-slot {
+  width: 2.8rem;
+  height: 2.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fidel-font);
+  font-size: 1.6rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--border);
+  color: var(--text);
+}
+.ba-slot-filled { border-style: solid; border-color: var(--primary); background: var(--green-light); }
+.ba-slot-next { border-color: var(--primary-light); }
+.ba-meaning { display: flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; font-style: italic; color: var(--text-sec); }
+.ba-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.ba-tile {
+  font-family: var(--fidel-font);
+  font-size: 2rem;
+  line-height: 1;
+  padding: 0.8rem 0;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.ba-tile:hover { border-color: var(--primary-light); transform: translateY(-1px); }
+.ba-tile-wrong { border-color: var(--red); background: var(--red-light); animation: ba-shake 0.35s; }
+@keyframes ba-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* ─── Vowel lesson (Arabic short vowels, VowelLesson.jsx) ─────────────────── */
+.vowel-teach-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+  margin-top: 0.4rem;
+}
+.vowel-teach-desc {
+  font-size: 0.9rem;
+  color: var(--text-sec);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 32ch;
+  margin: 0.2rem 0 0.6rem;
+}
+.vowel-teach-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.45;
+  max-width: 36ch;
+  margin-top: 0.8rem;
+}
+.vowel-example-row,
+.vowel-compare {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.vowel-compare { margin: 0.6rem 0 0.2rem; gap: 1rem; }
+.vowel-example-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  min-width: 4.2rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--green-light);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.vowel-example-btn:hover { border-color: var(--primary-light); transform: translateY(-1px); }
+.vowel-example-char {
+  font-family: var(--fidel-font);
+  font-size: 2rem;
+  line-height: 1.3;
+  color: var(--text);
+}
+.vowel-example-rom { font-size: 0.85rem; font-weight: 600; color: var(--primary); }
+.vowel-example-big { min-width: 6.5rem; padding: 0.7rem 1rem; }
+.vowel-example-big .vowel-example-char { font-size: 3.4rem; }
+.vowel-example-big .vowel-example-rom { font-size: 1.1rem; }
+.lesson-done .btn-secondary { margin-bottom: 0.4rem; }
+.vowel-pass {
+  font-size: 0.9rem;
+  color: var(--text-sec);
+  background: var(--locked-bg);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.8rem;
+  text-align: center;
+  max-width: 34ch;
+}
+.vowel-pass-yes { color: var(--primary-dark); background: var(--green-light); font-weight: 600; }
 .cant-listen-btn {
   background: none;
   border: none;
@@ -3105,12 +3519,6 @@ code {
   font-family: var(--fidel-font);
   font-size: 2rem !important;
   padding: 0.9rem 0.5rem !important;
-}
-
-/* Writing canvas embedded in Mixed Review */
-.mr-write-canvas-wrap {
-  max-width: 240px;
-  margin: 0 auto 0.5rem;
 }
 
 /* ─── Nav locked state ────────────────────────────────────────────────────── */

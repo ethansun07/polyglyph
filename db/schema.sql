@@ -58,6 +58,12 @@ CREATE TABLE IF NOT EXISTS writing_progress (
   last_practiced TIMESTAMPTZ,
   PRIMARY KEY (uid, char_id)
 );
+-- No `language` column here on purpose, unlike char_progress below: every
+-- script's char ids are namespaced apart at the app-data level (Arabic rows
+-- use ids like `alif`/`ba`, never colliding with Amharic's `ha`/`le`), and
+-- writing_progress is already keyed by the bare char_id with no other
+-- per-language logic anywhere in src/utils/writingProgress.js — so it
+-- already works correctly for any script with zero backend changes.
 
 -- item_id is a sentence or dialogue id from readingSentences.js. Both "seen
 -- this before" and "bookmarked" live on the same row since they're both just
@@ -92,6 +98,87 @@ ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS phrase_test_passed BOOL DEFAU
 ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS phrase_test_high_scores JSONB DEFAULT '{}'::jsonb;
 ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS phrase_typing_high_scores JSONB DEFAULT '{}'::jsonb;
 ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS phrase_flashcard_high_scores JSONB DEFAULT '{}'::jsonb;
+
+-- ─── Multi-language progress (Arabic, and whatever comes after it) ───────────
+-- `char_progress`'s `language` column is a genuine key dimension: the
+-- *client's* data model actually splits by language (progress.chars vs.
+-- progress.arabicChars, see getLangCharsField in src/utils/progress.js), so
+-- the server needs a way to bucket rows back into the right field on GET.
+-- `phrase_progress`/`number_progress`/`reading_progress` do NOT have that —
+-- like `writing_progress` above, they're always read back as one flat
+-- object regardless of active language, and their ids are already
+-- namespaced apart at the app-data level, so a `language` column would add
+-- a schema dimension nothing ever reads. An earlier pass here added the
+-- column to all three "as cheap insurance" without checking that — real
+-- mistake, not just unnecessary: their routes' `ON CONFLICT (uid, phrase_id)`
+-- (etc.) still targeted the *old* 2-column PK, so saving a second update to
+-- an existing row would have thrown a Postgres error the moment the PK
+-- actually got widened to 3 columns. Reverted before that ever reached
+-- Neon (this migration had only been run locally) — do NOT re-add a
+-- `language` column to these three without also updating their routes'
+-- ON CONFLICT targets to match.
+--
+-- `user_settings` is different: it's one global row per user holding both
+-- genuinely per-script state (highest_unlocked_level) and genuinely global
+-- state (audio_enabled, streak, phrase_test_passed — these aren't
+-- per-script, so widening this table's PK to (uid, language) the same way
+-- would duplicate every global field across each script's row for no
+-- reason). Instead: the existing `highest_unlocked_level` column keeps
+-- meaning "the default language's level" (unchanged, backward compatible),
+-- and a new `highest_unlocked_levels` JSONB column holds every other
+-- script's level as a `{[language]: level}` map — mirrors
+-- `getLangHighestField` in `src/utils/progress.js` (bare field for the
+-- default language, derived-by-name field for everyone else), so a third
+-- script needs no schema change here either.
+ALTER TABLE char_progress    ADD COLUMN IF NOT EXISTS language TEXT NOT NULL DEFAULT 'amharic';
+ALTER TABLE user_settings    ADD COLUMN IF NOT EXISTS highest_unlocked_levels JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- Idempotent PK-widening: only run if the constraint hasn't already been
+-- widened by a previous run of this file (checked via column count on the
+-- existing PK, since re-running `ADD PRIMARY KEY` on an already-widened
+-- table would error).
+DO $$
+BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint
+      WHERE conname = 'char_progress_pkey' AND conrelid = 'char_progress'::regclass) = 2 THEN
+    ALTER TABLE char_progress DROP CONSTRAINT char_progress_pkey;
+    ALTER TABLE char_progress ADD PRIMARY KEY (uid, language, char_id);
+  END IF;
+END $$;
+
+-- Reverts the language column + PK-widening on phrase_progress/
+-- number_progress/reading_progress from an earlier local-only run of this
+-- file (see the comment above) — a no-op on any environment that never had
+-- them (i.e. Neon, since this never got deployed there).
+DO $$
+BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint
+      WHERE conname = 'phrase_progress_pkey' AND conrelid = 'phrase_progress'::regclass) = 3 THEN
+    ALTER TABLE phrase_progress DROP CONSTRAINT phrase_progress_pkey;
+    ALTER TABLE phrase_progress ADD PRIMARY KEY (uid, phrase_id);
+    ALTER TABLE phrase_progress DROP COLUMN language;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint
+      WHERE conname = 'number_progress_pkey' AND conrelid = 'number_progress'::regclass) = 3 THEN
+    ALTER TABLE number_progress DROP CONSTRAINT number_progress_pkey;
+    ALTER TABLE number_progress ADD PRIMARY KEY (uid, value);
+    ALTER TABLE number_progress DROP COLUMN language;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF (SELECT array_length(conkey, 1) FROM pg_constraint
+      WHERE conname = 'reading_progress_pkey' AND conrelid = 'reading_progress'::regclass) = 3 THEN
+    ALTER TABLE reading_progress DROP CONSTRAINT reading_progress_pkey;
+    ALTER TABLE reading_progress ADD PRIMARY KEY (uid, item_id);
+    ALTER TABLE reading_progress DROP COLUMN language;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS guest_sessions (
   anon_id       TEXT PRIMARY KEY,

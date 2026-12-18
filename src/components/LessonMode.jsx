@@ -1,14 +1,15 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, Fragment } from 'react';
 import { Volume2, VolumeX, Check, CheckCircle2, XCircle, Grid3x3, PartyPopper, Info } from 'lucide-react';
-import { getLevelChars, getLevelRows, VOWEL_ORDERS, FORMS_EXPLAINER } from '../data/fidel.js';
+import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
 import { recordAnswer } from '../utils/progress.js';
-import { weightedRandomPick, buildQuizChoices, shuffle } from '../utils/quiz.js';
+import { weightedRandomPick, buildQuizChoices, shuffle, sameAnswer, pickDistinctSounds } from '../utils/quiz.js';
 import { playCharAudio } from '../utils/audio.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 import { useSwipe } from '../utils/useSwipe.js';
 import ChartModal from './ChartModal.jsx';
 import MatchingGame from './MatchingGame.jsx';
+import BreakApartStep, { getBreakApartWords } from './BreakApart.jsx';
 
 // ─── Lesson structure ─────────────────────────────────────────────────────────
 // intro → match (2 rounds) → quiz (10q) → audio (8q) → words → done
@@ -29,9 +30,100 @@ function canPlayAudio(char) {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function IntroStep({ level, progress, onStart }) {
+// Level 1 only, any script with FORMS_INTRO data (arabic.js, fidel.js):
+// before any character is shown, explain why one letter has several forms.
+// Card 1 shows one row's forms labeled, then one card per example word,
+// broken into its characters with each one's form named.
+function FormsIntroStep({ script, onStart, startAtEnd = false, finishLabel }) {
+  const intro = script.FORMS_INTRO;
+  const [idx, setIdx] = useState(0);
+  const total = 1 + intro.words.length;
+  const isLast = idx === total - 1;
+  // Coming back from the first letter card should land on the card the
+  // learner just left (the last one), not restart from the top.
+  useEffect(() => { if (startAtEnd) setIdx(total - 1); }, []); // eslint-disable-line
+  const formName = order => (script.FORM_META.find(m => m.order === order)?.label || '') + (intro.labelSuffix || '');
+  const formOf = (rowId, order) => script.getRowById(rowId).forms.find(f => f.order === order);
+  const showcase = script.getRowById(intro.showcaseRowId);
+  const showSound = intro.partSub === 'romanization';
+
+  function next() { isLast ? onStart() : setIdx(i => i + 1); }
+  useEnterKey(true, next);
+
+  const word = idx > 0 ? intro.words[idx - 1] : null;
+
+  return (
+    <div className="lesson-teach">
+      <div className="lesson-teach-header">
+        <span className="lesson-teach-level">{intro.heading} · {idx + 1}/{total}</span>
+      </div>
+
+      {!word ? (
+        <div className="lesson-teach-card connect-card">
+          <div className="connect-title">{intro.shapesTitle}</div>
+          <p className="connect-text">{intro.shapesIntro}</p>
+          {/* LTR on purpose: this is a list of forms, not a word, and it should
+              read in the same order as the letter strip on the cards after it. */}
+          <div className="connect-forms">
+            {showcase.forms.map(f => (
+              <div key={f.order} className="connect-form">
+                <span className="connect-form-char" dir={script.dir}>{f.char}</span>
+                {showSound && <span className="connect-form-rom">{f.romanization}</span>}
+                <span className="connect-form-label">{formName(f.order)}</span>
+              </div>
+            ))}
+          </div>
+          <p className="connect-text">{intro.shapesOutro}</p>
+        </div>
+      ) : (
+        <div className="lesson-teach-card connect-card">
+          <div className="connect-title">{word.title || 'In a real word'}</div>
+          <div className="connect-word" dir={script.dir}>{word.text}</div>
+          <div className="connect-meaning">{word.reading ? <><b>{word.reading}</b> · </> : null}"{word.meaning}"</div>
+          <div className="connect-parts" dir={script.dir}>
+            {word.parts.map(([rowId, order], i) => {
+              const f = formOf(rowId, order);
+              return (
+                <Fragment key={i}>
+                  {i > 0 && <span className="connect-plus">+</span>}
+                  <div className="connect-form">
+                    <span className="connect-form-char">{f.char}</span>
+                    {showSound && <span className="connect-form-rom">{f.romanization}</span>}
+                    <span className="connect-form-label">{formName(order)}</span>
+                    {!showSound && <span className="connect-form-base">{script.getRowById(rowId).baseName}</span>}
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+          <p className="connect-text">{word.note}</p>
+          {word.group && (
+            <>
+              <div className="connect-group" dir={script.dir}>
+                {word.group.rowIds.map((rowId, i) => (
+                  <span key={rowId} className={`connect-group-letter ${i === 0 ? 'cgl-known' : ''}`}>
+                    {script.getRowById(rowId).baseName}
+                  </span>
+                ))}
+              </div>
+              <p className="connect-text connect-group-text">{word.group.text}</p>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="lesson-teach-actions">
+        <button className="btn btn-secondary" onClick={() => setIdx(i => i - 1)} disabled={idx === 0}>← Back</button>
+        <button className="btn btn-primary" onClick={next}>{isLast ? (finishLabel || intro.startLabel) : 'Next →'}</button>
+      </div>
+      <button className="lesson-skip-intro-link" onClick={onStart}>Skip</button>
+    </div>
+  );
+}
+
+function IntroStep({ level, progress, onStart, onBack, onShowForms, active = true, script }) {
   const includeExtended = progress?.settings?.extendedChars || false;
-  const rows = getLevelRows(level, includeExtended);
+  const rows = script.getLevelRows(level, includeExtended);
   const [rowIdx,  setRowIdx]  = useState(0);
   const [charIdx, setCharIdx] = useState(0);
   const settingsRef = useRef(progress?.settings);
@@ -39,18 +131,21 @@ function IntroStep({ level, progress, onStart }) {
 
   const currentRow = rows[rowIdx];
   const rowChars   = currentRow
-    ? currentRow.chars.flatMap((c, i) => {
-        if (c == null) return [];
-        return [{
-          id:           `${currentRow.id}_${i + 1}`,
-          char:         c,
-          romanization: currentRow.romanizations[i],
-          order:        i + 1,
+    ? currentRow.forms.map(f => {
+        const meta = script.FORM_META.find(v => v.order === f.order);
+        return {
+          id:           `${currentRow.id}_${f.order}`,
+          char:         f.char,
+          romanization: f.romanization,
+          order:        f.order,
           rowId:        currentRow.id,
           rowBaseName:  currentRow.baseName,
-          vowelHint:    VOWEL_ORDERS[i]?.hint   || '',
-          vowelSymbol:  VOWEL_ORDERS[i]?.symbol || '',
-        }];
+          vowelHint:    meta?.hint   || '',
+          vowelSymbol:  meta?.symbol || '',
+          formLabel:    meta?.label  || '',
+          language:     script.id,
+          audioText:    script.getAudioText?.(currentRow),
+        };
       })
     : [];
 
@@ -87,6 +182,7 @@ function IntroStep({ level, progress, onStart }) {
   const isFirst = rowIdx === 0 && charIdx === 0;
 
   function prev() {
+    if (isFirst && onBack) { onBack(); return; }
     if (charIdx > 0)  { goToChar(rowIdx, charIdx - 1);          return; }
     if (rowIdx > 0)   { goToChar(rowIdx - 1, rowChars.length - 1); return; }
   }
@@ -97,7 +193,7 @@ function IntroStep({ level, progress, onStart }) {
     onStart();
   }
 
-  useEnterKey(!!currentChar, next);
+  useEnterKey(active && !!currentChar, next);
   const swipeHandlers = useSwipe(next, prev);
 
   if (!currentChar) return null;
@@ -110,31 +206,26 @@ function IntroStep({ level, progress, onStart }) {
     <div className="lesson-teach">
       <div className="lesson-teach-header">
         <span className="lesson-teach-level">Level {level} · Row {rowIdx + 1}/{rows.length}</span>
-        <span className="lesson-teach-family">{currentRow.baseName} family</span>
+        <span className="lesson-teach-family"><span dir={script.dir}>{currentRow.baseName}</span> family</span>
       </div>
 
-      {/* Same positional/vowel-order forms explainer Learn mode shows — a
-          learner doing their very first lesson may never have visited Learn
-          mode, so this can't be Learn-mode-only. */}
-      <details className="tip-box">
-        <summary><Info size={15} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> {FORMS_EXPLAINER.title}</summary>
-        <p>{FORMS_EXPLAINER.intro}</p>
-        <div className="vowel-order-grid">
-          {VOWEL_ORDERS.map(meta => (
-            <div key={meta.order} className="vowel-order-cell">
-              <span className="vo-num">{meta.order}.</span>
-              {meta.symbol && <span className="vo-sym">{meta.symbol}</span>}
-              <span className="vo-hint">{meta.label ? `${meta.label}: ` : ''}{meta.hint}</span>
-            </div>
-          ))}
-        </div>
-      </details>
+      {/* The old collapsible forms explainer lived here; the Level 1 intro
+          (FormsIntroStep) replaced it. Later levels get a link back to it
+          instead. Learn mode still keeps the collapsible box as reference. */}
+      {onShowForms && (
+        <button className="forms-refresh-link" onClick={onShowForms}>
+          <Info size={14} strokeWidth={2.25} /> {script.FORMS_INTRO.heading}
+        </button>
+      )}
 
       <div className="lesson-teach-card" {...swipeHandlers}>
-        <div className="lesson-teach-char">{currentChar.char}</div>
+        <div className="lesson-teach-char" dir={script.dir}>{currentChar.char}</div>
         <div className="lesson-teach-rom">{currentChar.romanization}</div>
+        {script.showFormLabel && currentChar.formLabel && (
+          <div className="form-label-chip">{currentChar.formLabel}{script.formLabelSuffix || ''}</div>
+        )}
         <div className="lesson-teach-hint">
-          {currentChar.vowelSymbol} · {currentChar.vowelHint}
+          {currentChar.vowelSymbol ? `${currentChar.vowelSymbol} · ` : ''}{currentChar.vowelHint}
         </div>
         <button
           className="lesson-teach-audio"
@@ -145,6 +236,16 @@ function IntroStep({ level, progress, onStart }) {
       </div>
 
       {/* Row strip — all 7 chars, tap any to jump */}
+{currentRow?.wordFinalOnly && (
+        <div className="nonconnector-tag">
+          <b>End of a word only</b> · this letter only ever appears as the last letter of a word
+        </div>
+      )}
+      {currentRow && script.isNonConnector?.(currentRow) && (
+        <div className="nonconnector-tag">
+          <b>Non-connector</b> · joins the letter before it, never the one after
+        </div>
+      )}
       {currentRow?.note && (
         <div className="row-note">{currentRow.note}</div>
       )}
@@ -155,6 +256,7 @@ function IntroStep({ level, progress, onStart }) {
             key={c.id}
             className={`lesson-teach-strip-btn ${i === charIdx ? 'lts-active' : i < charIdx ? 'lts-seen' : ''}`}
             onClick={() => goToChar(rowIdx, i)}
+            dir={script.dir}
           >
             {c.char}
           </button>
@@ -172,7 +274,7 @@ function IntroStep({ level, progress, onStart }) {
       </div>
 
       <div className="lesson-teach-actions">
-        <button className="btn btn-secondary" onClick={prev} disabled={isFirst}>← Back</button>
+        <button className="btn btn-secondary" onClick={prev} disabled={isFirst && !onBack}>← Back</button>
         <button className="btn btn-primary" onClick={next}>{nextLabel}</button>
       </div>
       <button className="lesson-skip-intro-link" onClick={onStart}>Skip intro</button>
@@ -180,7 +282,7 @@ function IntroStep({ level, progress, onStart }) {
   );
 }
 
-function MatchStep({ chars, progress, round, totalRounds, audioMode, onComplete }) {
+function MatchStep({ chars, progress, round, totalRounds, audioMode, onComplete, script }) {
   const [cantListen, setCantListen] = useState(false);
   const sub = audioMode && !cantListen
     ? <>Tap <Volume2 size={13} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> to hear the sound, then tap the matching character on the right.</>
@@ -194,7 +296,7 @@ function MatchStep({ chars, progress, round, totalRounds, audioMode, onComplete 
         <span className="lesson-step-round">Round {round} of {totalRounds}</span>
       </div>
       <p className="page-sub">{sub}</p>
-      <MatchingGame chars={chars} progress={progress} onComplete={onComplete} audioMode={audioMode} cantListen={cantListen} />
+      <MatchingGame chars={chars} progress={progress} onComplete={onComplete} audioMode={audioMode} cantListen={cantListen} dir={script.dir} />
       {audioMode && (
         <button className="cant-listen-btn" onClick={() => setCantListen(v => !v)}>
           {cantListen ? <><Volume2 size={14} strokeWidth={2.25} /> I can listen now</> : <><VolumeX size={14} strokeWidth={2.25} /> Can't listen now</>}
@@ -204,7 +306,7 @@ function MatchStep({ chars, progress, round, totalRounds, audioMode, onComplete 
   );
 }
 
-function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
+function QuizStep({ chars, progress, onProgressUpdate, onComplete, script, language = DEFAULT_LANGUAGE }) {
   const [seenIds, setSeenIds] = useState(() => new Set());
   const [q, setQ]             = useState(() => buildQ(chars, progress, new Set()));
   const [chosen, setChosen]   = useState(null);
@@ -229,7 +331,7 @@ function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
     const isCorrect = choice === q.char.romanization;
     if (isCorrect) playCharAudio(q.char, progressRef.current.settings);
     if (isCorrect) setScore(s => s + 1);
-    onProgressUpdate(recordAnswer(progressRef.current, q.char.id, isCorrect));
+    onProgressUpdate(recordAnswer(progressRef.current, q.char.id, isCorrect, language));
   }
 
   function handleNext() {
@@ -250,7 +352,7 @@ function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
 
   return (
     <div className="lesson-step">
-      {showChart && <ChartModal progress={progress} onClose={() => setShowChart(false)} />}
+      {showChart && <ChartModal progress={progress} onClose={() => setShowChart(false)} language={language} />}
       <div className="page-title-row">
         <h2 className="page-title">Read the character</h2>
         {answered && <button className="chart-peek-btn" onClick={() => setShowChart(true)}><Grid3x3 size={15} strokeWidth={2.25} /> Chart</button>}
@@ -263,7 +365,7 @@ function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
 
       <div className={`quiz-card ${answered ? (isCorrect ? 'quiz-correct' : 'quiz-wrong') : ''}`}>
         <p className="quiz-prompt">What sound does this character make?</p>
-        <div className="quiz-char">{q.char.char}</div>
+        <div className="quiz-char" dir={script.dir}>{q.char.char}</div>
 
         {answered && <button className="quiz-audio-btn" onClick={() => playCharAudio(q.char, progressRef.current.settings)}><Volume2 size={20} strokeWidth={2.25} /></button>}
       </div>
@@ -287,8 +389,8 @@ function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
       {answered && (
         <div className={`feedback-box ${isCorrect ? 'feedback-correct' : 'feedback-wrong'}`}>
           {isCorrect
-            ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> {q.char.char} = {q.char.romanization}</>
-            : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> {q.char.char} = {q.char.romanization} (you chose "{chosen}")</>}
+            ? <><CheckCircle2 size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> <bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization}</>
+            : <><XCircle size={17} strokeWidth={2.25} style={{ verticalAlign: 'middle' }} /> <bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization} (you chose "{chosen}")</>}
         </div>
       )}
       {answered && (
@@ -302,7 +404,7 @@ function QuizStep({ chars, progress, onProgressUpdate, onComplete }) {
   );
 }
 
-function AudioStep({ chars, progress, onProgressUpdate, onComplete }) {
+function AudioStep({ chars, progress, onProgressUpdate, onComplete, script, language = DEFAULT_LANGUAGE }) {
   const available  = chars.filter(c => c.rowId && c.order);
   const [seenIds, setSeenIds]     = useState(() => new Set());
   const [q, setQ]                 = useState(() => buildAudioQ(available, progress, new Set()));
@@ -318,9 +420,12 @@ function AudioStep({ chars, progress, onProgressUpdate, onComplete }) {
     const pickFrom = unseen.length > 0 ? unseen : pool;
     const char = weightedRandomPick(pickFrom, prog);
     if (!char) return null;
-    const sameRow = pool.filter(c => c.rowId === char.rowId && c.id !== char.id);
-    const others  = pool.filter(c => c.rowId !== char.rowId && c.id !== char.id);
-    const picks   = [...shuffle(sameRow).slice(0, 2), ...shuffle(others)].slice(0, 3);
+    // Wrong answers must actually be wrong (not another form of the same
+    // letter, or a sound-alike) and must all sound different from each other.
+    const usable  = c => c.id !== char.id && !sameAnswer(c, char);
+    const sameRow = pool.filter(c => c.rowId === char.rowId && usable(c));
+    const others  = pool.filter(c => c.rowId !== char.rowId && usable(c));
+    const picks   = pickDistinctSounds([...shuffle(sameRow).slice(0, 2), ...shuffle(others)], 3);
     const choices = shuffle([char, ...picks]);
     return { char, choices };
   }
@@ -349,7 +454,7 @@ function AudioStep({ chars, progress, onProgressUpdate, onComplete }) {
     setChosen(choice.id);
     const isCorrect = choice.id === q.char.id;
     if (isCorrect) setScore(s => s + 1);
-    onProgressUpdate(recordAnswer(progressRef.current, q.char.id, isCorrect));
+    onProgressUpdate(recordAnswer(progressRef.current, q.char.id, isCorrect, language));
   }
 
   function handleNext() {
@@ -393,7 +498,7 @@ function AudioStep({ chars, progress, onProgressUpdate, onComplete }) {
         )}
         {answered && (
           <div className="audio-step-reveal">
-            {q.char.char} = {q.char.romanization}
+            <bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization}
           </div>
         )}
       </div>
@@ -407,7 +512,7 @@ function AudioStep({ chars, progress, onProgressUpdate, onComplete }) {
             else cls += ' choice-dim';
           }
           return (
-            <button key={c.id} className={cls} onClick={() => handleAnswer(c)} disabled={answered}>
+            <button key={c.id} className={cls} onClick={() => handleAnswer(c)} disabled={answered} dir={script.dir}>
               {c.char}
             </button>
           );
@@ -454,19 +559,38 @@ function DoneStep({ scores, onDone }) {
 
 // ─── Main orchestrator ────────────────────────────────────────────────────────
 
-export default function LessonMode({ level, progress, onProgressUpdate, onDone }) {
+export default function LessonMode({ level, progress, onProgressUpdate, onDone, language = DEFAULT_LANGUAGE }) {
+  const script = getScript(language);
   const includeExtended = progress?.settings?.extendedChars || false;
-  const chars = getLevelChars(level, includeExtended);
+  const chars = script.getLevelChars(level, includeExtended);
 
-  const [phase, setPhase]   = useState('intro');
+  // Latest progress, so several answers recorded in a row (one per letter in
+  // Break it apart) build on each other instead of each starting from a stale prop.
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  const hasFormsIntro = level === 1 && !!script.FORMS_INTRO;
+  const [phase, setPhase]   = useState(() => (hasFormsIntro ? 'forms' : 'intro'));
+  // True once the learner has moved past the forms intro, so returning to it
+  // (Back on the first letter card) opens its last card instead of card 1.
+  const [formsSeen, setFormsSeen] = useState(false);
+  const [revisitingForms, setRevisitingForms] = useState(false);
   const [scores, setScores] = useState([]);
 
   const [matchBatches] = useState(() => {
+    // Each round needs 4 chars with 4 different answers (Arabic rows are all
+    // one sound across their positional forms). Round 2 prefers chars not
+    // used in round 1, falling back to a fresh draw if there aren't enough.
     const s = shuffle([...chars]);
-    return [s.slice(0, 4), s.slice(4, 8).length >= 4 ? s.slice(4, 8) : s.slice(0, 4)];
+    const first = pickDistinctSounds(s, 4);
+    const rest = s.filter(c => !first.includes(c));
+    const second = pickDistinctSounds(rest, 4);
+    return [first, second.length >= 4 ? second : pickDistinctSounds(shuffle([...chars]), 4)];
   });
 
-  const steps = ['intro', 'match1', 'match2', 'quiz', 'audio', 'done'];
+  // Arabic only, and only for levels that have words: connected reading
+  // practice (see BreakApart.jsx).
+  const hasBreak = !!script.splitWord && getBreakApartWords(script, level).length > 0;
+  const steps = ['intro', 'match1', 'match2', 'quiz', 'audio', ...(hasBreak ? ['break'] : []), 'done'];
 
   function stepLabel(p) {
     switch (p) {
@@ -475,6 +599,7 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
       case 'quiz':   return 'Quiz';
       case 'audio':  return 'Listen';
       case 'words':  return 'Reading';
+      case 'break':  return 'Break it apart';
       default:       return '';
     }
   }
@@ -486,12 +611,40 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
     setScores(prev => [...prev, { label, score, total }]);
   }
 
-  function advance(nextPhase) { setPhase(nextPhase); }
+  function advance(nextPhase) {
+    if (phase === 'forms') setFormsSeen(true);
+    setPhase(nextPhase);
+  }
+
+  if (phase === 'forms') {
+    return (
+      <div className={`page lang-${language}`}>
+        <FormsIntroStep script={script} onStart={() => advance('intro')} startAtEnd={formsSeen} />
+      </div>
+    );
+  }
 
   if (phase === 'intro') {
+    // Levels 2+: the forms intro opens on top of the letter cards from a
+    // link. IntroStep stays mounted (just hidden) so the learner returns to
+    // the exact letter they left, not row 1.
+    const canRevisitForms = level > 1 && !!script.FORMS_INTRO;
     return (
-      <div className="page">
-        <IntroStep level={level} progress={progress} onStart={() => advance('match1')} />
+      <div className={`page lang-${language}`}>
+        {revisitingForms && (
+          <FormsIntroStep script={script} onStart={() => setRevisitingForms(false)} finishLabel="Back to the lesson →" />
+        )}
+        <div style={revisitingForms ? { display: 'none' } : undefined}>
+          <IntroStep
+            level={level}
+            progress={progress}
+            onStart={() => advance('match1')}
+            onBack={hasFormsIntro ? () => advance('forms') : undefined}
+            onShowForms={canRevisitForms ? () => setRevisitingForms(true) : undefined}
+            active={!revisitingForms}
+            script={script}
+          />
+        </div>
       </div>
     );
   }
@@ -505,7 +658,7 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
   }
 
   return (
-    <div className="page">
+    <div className={`page lang-${language}`}>
       {/* Step progress bar */}
       <div className="lesson-steps-bar">
         {practiceSteps.map((s, i) => (
@@ -522,6 +675,7 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
           progress={progress}
           round={1}
           totalRounds={2}
+          script={script}
           onComplete={(errors) => {
             addScore('Match round 1', Math.max(0, 4 - errors), 4);
             advance('match2');
@@ -536,6 +690,7 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
           round={2}
           totalRounds={2}
           audioMode
+          script={script}
           onComplete={(errors) => {
             addScore('Match round 2', Math.max(0, 4 - errors), 4);
             advance('quiz');
@@ -548,6 +703,8 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
           chars={chars}
           progress={progress}
           onProgressUpdate={onProgressUpdate}
+          script={script}
+          language={language}
           onComplete={(score, total) => {
             addScore('Read', score, total);
             advance('audio');
@@ -560,8 +717,25 @@ export default function LessonMode({ level, progress, onProgressUpdate, onDone }
           chars={chars}
           progress={progress}
           onProgressUpdate={onProgressUpdate}
+          script={script}
+          language={language}
           onComplete={(score, total) => {
             addScore('Listen', score, total);
+            advance(hasBreak ? 'break' : 'done');
+          }}
+        />
+      )}
+
+      {phase === 'break' && (
+        <BreakApartStep
+          script={script}
+          level={level}
+          onLetter={(part, firstTry) => {
+            progressRef.current = recordAnswer(progressRef.current, part.charId, firstTry, language);
+            onProgressUpdate(progressRef.current);
+          }}
+          onComplete={(score, total) => {
+            addScore('Break it apart', score, total);
             advance('done');
           }}
         />

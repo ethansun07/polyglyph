@@ -20,6 +20,10 @@ const { PHRASES } = await import('../src/data/amharicPhrases.js');
 const { SENTENCES, DIALOGUES } = await import('../src/data/readingSentences.js');
 const { STORIES } = await import('../src/data/stories.js');
 const { LEVEL_WORDS } = await import('../src/data/levelWords.js');
+const { FIDEL_ROWS } = await import('../src/data/fidel.js');
+const { ARABIC_ROWS, getAudioText } = await import('../src/data/arabic.js');
+const { ARABIC_LEVEL_WORDS } = await import('../src/data/arabicLevelWords.js');
+const { ARABIC_PHRASES } = await import('../src/data/arabicPhrases.js');
 
 const missing = [];
 
@@ -66,6 +70,39 @@ for (const s of STORIES) {
 for (const level of Object.keys(LEVEL_WORDS)) {
   for (const w of LEVEL_WORDS[level]) {
     check(`words/${w.id}.mp3`, w.amharic, { kind: 'word', id: w.id, level });
+  }
+}
+
+// ── Arabic level words (Read Practice starter batch) ───────────────────────
+for (const level of Object.keys(ARABIC_LEVEL_WORDS)) {
+  for (const w of ARABIC_LEVEL_WORDS[level]) {
+    check(`words/${w.id}.mp3`, w.text, { kind: 'word', id: w.id, level, language: 'arabic' });
+  }
+}
+
+// ── Arabic phrases (Flashcards starter batch) ──────────────────────────────
+for (const p of ARABIC_PHRASES) {
+  check(`phrases/${p.id}.mp3`, p.arabic, { kind: 'phrase', id: p.id, language: 'arabic' });
+}
+
+// ── Fidel characters ───────────────────────────────────────────────────────
+// Flat in public/audio/ (not a subfolder) — matches playCharAudio's
+// `/audio/{rowId}_{order}.mp3` convention. Every one of these already exists
+// today; checked anyway as a safety net for any row added later.
+for (const row of FIDEL_ROWS) {
+  for (const form of row.forms) {
+    check(`${row.id}_${form.order}.mp3`, form.char, { kind: 'char', id: `${row.id}_${form.order}` });
+  }
+}
+
+// ── Arabic characters ────────────────────────────────────────────────────
+// Every positional form of a row sounds identical, so all of a row's forms
+// share the same audio text (getAudioText — see arabic.js for why a short
+// vowel gets added to bare consonants).
+for (const row of ARABIC_ROWS) {
+  const text = getAudioText(row);
+  for (const form of row.forms) {
+    check(`${row.id}_${form.order}.mp3`, text, { kind: 'char', id: `${row.id}_${form.order}`, language: 'arabic' });
   }
 }
 

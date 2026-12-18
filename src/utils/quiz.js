@@ -14,14 +14,37 @@ const SOUND_GROUPS = [
 const ROW_TO_SOUND_GROUP = {};
 SOUND_GROUPS.forEach((rows, i) => rows.forEach(rowId => { ROW_TO_SOUND_GROUP[rowId] = i; }));
 
-/** True if two chars are indistinguishable by ear (same romanization, or
- *  same historically-merged sound group at the same vowel order). */
+/** True if two chars from DIFFERENT rows are indistinguishable by ear (same
+ *  romanization, or same historically-merged sound group at the same vowel
+ *  order). Used to skip genuinely ambiguous audio questions (ሀ vs ሐ).
+ *  Same-row matches are deliberately excluded: Arabic's positional forms
+ *  (ب ﺑ ﺒ ﺐ) all share one sound, but that's not ambiguity, just shapes of
+ *  one letter — those are handled by `sameAnswer` below instead. */
 function soundsLike(a, b) {
   if (a.id === b.id) return false;
-  if (a.romanization === b.romanization) return true;
+  if (a.romanization === b.romanization && a.rowId !== b.rowId) return true;
   const groupA = ROW_TO_SOUND_GROUP[a.rowId];
   const groupB = ROW_TO_SOUND_GROUP[b.rowId];
   return groupA !== undefined && groupA === groupB && a.order === b.order;
+}
+
+/** True if picking `b` when the answer is `a` would also be right: same
+ *  romanization (incl. another positional form of the same Arabic letter)
+ *  or a sound-alike. Distractors and matching pairs must never satisfy this. */
+export function sameAnswer(a, b) {
+  if (a.id === b.id) return false;
+  return a.romanization === b.romanization || soundsLike(a, b);
+}
+
+/** Up to `n` chars from `chars` (in the given order) with no two sharing an
+ *  answer — e.g. never two forms of ث, which would both be "th". */
+export function pickDistinctSounds(chars, n) {
+  const kept = [];
+  for (const c of chars) {
+    if (kept.length >= n) break;
+    if (!kept.some(k => k.id === c.id || sameAnswer(k, c))) kept.push(c);
+  }
+  return kept;
 }
 
 // ─── SRS-aware weights ───────────────────────────────────────────────────────
@@ -118,26 +141,27 @@ export function buildReverseChoices(correctChar, allUnlockedChars) {
   // If ambiguous, caller should skip this character
   if (siblings.length > 0) return null;
 
-  const sameRow = allUnlockedChars.filter(
-    c => c.rowId === correctChar.rowId && c.id !== correctChar.id
-  );
-  const otherRows = allUnlockedChars.filter(
-    c => c.rowId !== correctChar.rowId && c.id !== correctChar.id
-  );
+  // A distractor must be genuinely wrong (not another form of the same
+  // letter) and must not duplicate another distractor's sound.
+  const usable = c => c.id !== correctChar.id && !sameAnswer(c, correctChar);
+  const sameRow = allUnlockedChars.filter(c => c.rowId === correctChar.rowId && usable(c));
+  const otherRows = allUnlockedChars.filter(c => c.rowId !== correctChar.rowId && usable(c));
 
   const distractors = [];
+  const add = c => {
+    if (!distractors.some(d => d.id === c.id || sameAnswer(d, c))) distractors.push(c);
+  };
   for (const c of shuffle(sameRow)) {
     if (distractors.length >= 1) break;
-    distractors.push(c);
+    add(c);
   }
   for (const c of shuffle(otherRows)) {
     if (distractors.length >= 3) break;
-    distractors.push(c);
+    add(c);
   }
   for (const c of shuffle(allUnlockedChars)) {
     if (distractors.length >= 3) break;
-    if (c.id !== correctChar.id && !distractors.find(d => d.id === c.id))
-      distractors.push(c);
+    if (usable(c)) add(c);
   }
 
   return shuffle([correctChar, ...distractors.slice(0, 3)]);

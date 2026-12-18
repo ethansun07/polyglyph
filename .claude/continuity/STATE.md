@@ -39,6 +39,707 @@ partner across sessions.
   "local guest data to merge" concept anymore — this replaced an earlier
   architecture that had a serious cross-account data leak bug (see LOG.md).
 
+## In progress: Arabic as a second script
+Mid-implementation, picking up across multiple sessions — see LOG.md
+(2026-09-09) for how we got here (Tigrinya investigated and shelved for lack
+of usable TTS, a brief detour considering Hindi/Devanagari that turned out to
+be structurally wrong, landing on Arabic since the user reads it fluently and
+can verify content quality themselves). Approved plan (still the reference
+for the full remaining scope) is at
+`~/.claude/plans/mutable-greeting-flame.md`: **v1 is alphabet-only**
+(learning/writing/quiz/progress) — no Arabic phrases/numbers/reading content
+yet, a global language toggle (not a duplicated nav), narrow `dir="rtl"` on
+Arabic-text elements only, an Arabizi-style romanization (**changed 2026-12-18**
+from DIN 31635: capitals for heavy letters ح H ص S ض D ط T ظ Z; th dh kh sh
+gh j q; ع 3; ء '; long vowels doubled aa/oo/ee — chosen because heritage
+speakers know it from texting; full rules in arabic.js's header comment).
+**Note (2026-12-18):** that plan file no longer exists on disk; the decisions
+recorded in this file are now the reference.
+
+**Short vowels: decided 2026-12-18, supersedes "reference-only" below.**
+Short vowels become real taught + quizzed content, not reference-only,
+because reading any vowelled word/phrase depends on them. Order:
+1. **After Level 1** (ا ب ت ث): fatḥa, ḍamma, kasra — taught side by side
+   with the long vowels ا و ي (short a vs long ā etc). Quizzed, e.g. "which
+   sound is بُ?". Level 1's letters already make real words (بَاب, تَاب).
+2. **After Level 2 or 3**: sukūn and shadda (مَكْتَب, أُمّ), once enough
+   letters exist for good example words.
+3. **Right before phrases**: tanwīn, only fatḥatān ـًا, as a short note —
+   only appears in fixed words (شُكْرًا, أَيْضًا) since there are no case endings.
+
+**Built (2026-12-18): step 1, the short-vowel lesson.** Not committed yet.
+- Data: `SHORT_VOWELS`, `VOWEL_LESSONS`, `getVowelLessonSyllables()` in
+  `arabic.js`, exposed via `scripts.js` (`VOWEL_LESSONS` etc. — Amharic has
+  none). Steps 2-3 should be added as more `VOWEL_LESSONS` entries.
+- Syllables = Level 1's ب ت ث × (a, u, i, ā) = 12, romanized from each row's
+  own romanization (ث → tha, long ā → baa). Long oo/ee wait for و/ي (Level 7).
+- `src/components/VowelLesson.jsx`: 4 teach cards (fatḥa, ḍamma, kasra,
+  short-vs-long) → 10-question quiz whose choices are always the 4 versions
+  of the *same* letter (tests the vowel, not the consonant) → done screen.
+- **Gate (2026-12-18):** the vowel lesson must be *passed* (not mastered)
+  before the next level unlocks: Arabic Level 1 → Short vowels → Level 2.
+  Passed = ≥75% of syllables (9/12) with correct > wrong, derived from the
+  `sv_` answers via `getVowelLessonResult` in progress.js (no new stored
+  field). `isLevelUnlocked` = previous level's letters mastered
+  (`isLevelLettersMastered`) AND any `getVowelLessonGate` passed; the
+  "once unlocked stays unlocked" rule still wins, so users who already had
+  Arabic Level 2 keep it. The vowel quiz now asks all 12 syllables per run,
+  so one good run can pass. Card shows "x/9 to pass" / "Passed ✓"; locked
+  Level 2 says "Pass Short vowels to unlock."
+- Dashboard: `VowelLessonCard` renders after the level named by
+  `afterLevel` and opens once that level's letters are mastered.
+  App routes it as `handleLevelAction('vowels', lessonId)` → page `'vowels'`.
+- Answers go through normal `recordAnswer` under `sv_`-prefixed ids in the
+  `arabicChars` bucket, so they persist/sync with no schema change and never
+  count toward alphabet stats (those only read `getAllChars()` ids).
+- **Isolated vs connected shapes (2026-12-18):** the Arabic Level 1 lesson
+  now opens with `FormsIntroStep` (LessonMode.jsx, data `FORMS_INTRO`
+  in arabic.js — Amharic has its own in fidel.js: ለ's 7 orders, ሎሚ, ላም): ب's 4 shapes labeled, then ثبت (initial+medial+final) and
+  باب (alif breaks the join → isolated ب). Glyphs come from ARABIC_ROWS by
+  [rowId, order], not retyped. Every Arabic letter card also shows an
+  "Isolated form"/"Initial form"/... chip (`script.showFormLabel`; Amharic
+  shows "4th order" etc).
+- **Non-connectors (2026-12-18):** the باب intro card is now "Letters that
+  don't connect" and lists all six (ا د ذ ر ز و, only ا marked as known).
+  Arabic letter cards (Lesson + Learn) show a "Non-connector" tag via
+  `isNonConnector(row)` in arabic.js, derived from the data (has a final form,
+  no initial form), so it also covers أ إ آ ؤ but not standalone ء.
+  `--ui-font` now falls back to Noto Naskh Arabic / Noto Sans Ethiopic so
+  Arabic/Fidel inside English text renders at a readable size.
+- **Break it apart (2026-12-18), connected reading for Arabic:** new final
+  lesson step (`BreakApart.jsx`) on any Arabic level with words: a joined,
+  unvowelled word is shown and the learner taps its letters in order from
+  standalone-shape tiles. Each letter is its own <span> padded with ZWJ
+  (U+200D) on its joining sides, so the word still renders joined but single
+  letters can be colored/underlined. `splitWord()` in arabic.js derives the
+  letters + joins (a letter joins forward only if it has an initial form).
+  Words: `BREAK_APART_WORDS[1]` (باب ثابت ثبت تاب بات بث, needs user review),
+  Levels 2-3 reuse `ARABIC_LEVEL_WORDS` with harakat stripped; Levels 4-7
+  have no words yet so the step is skipped there.
+  **Also in the Arabic Quiz tab:** ~1 in 4 questions is a Break-it-apart word
+  (`WORD_QUESTION_SHARE` in QuizMode.jsx) from the quizzed levels that have
+  words; it counts as one of the 20 questions. **Counts toward mastery** (in
+  both lesson and quiz): each letter found records an answer for its exact
+  joined shape (`splitWord` part.charId, e.g. tha_2), correct only if found on
+  the first tap. Those per-letter log entries are `letterOnly` (excluded from
+  the score, included in the summary's mastery lists); the word entry is `isWord`.
+- **Collapsible forms box removed from Lesson mode (2026-12-18)** — the
+  Level 1 intro replaced it. Lessons at Level 2+ show a small link (e.g.
+  "How Fidel works") that reopens the intro on top of the letter cards;
+  IntroStep stays mounted underneath so the learner returns to the same
+  letter. Learn mode keeps the collapsible box as reference.
+- **Same-answer fix (2026-12-18):** every Arabic positional form shares one
+  romanization, which broke 4 places. `quiz.js` now has `sameAnswer(a,b)` and
+  `pickDistinctSounds(chars,n)`; `soundsLike` only counts *different-row*
+  matches (so Arabic forms aren't treated as ambiguous). Fixed: Lesson
+  matching batches + MatchingGame (never two "th" cards), Lesson AudioStep
+  and `buildReverseChoices` distractors (never another form of the right
+  letter; Arabic audio quiz questions were previously never asked), and
+  RowDrill (Arabic rows drill Isolated/Initial/Medial/Final instead of 4
+  identical "b" buttons). Amharic: same behavior, except audio distractors
+  can no longer be a different-row sound-alike (ሐ when the answer is ሀ).
+- Audio: no MP3s for syllables yet — falls back to browser ar-SA TTS. Could
+  be generated later via the usual audio pipeline (paths `/audio/sv_{row}_{a|u|i|aa}.mp3`).
+
+**Arabic phrases: BUILT 2026-12-18 (shared Phrases page).** `CommonPhrases.jsx`
+is now script-generic: it reads `getScript(language).PHRASE_SET` (defined in
+scripts.js: phrases with `text` + `requiredLevel`, categories, `variants`,
+`normalize`, `scoreKey`, `testPassed`, vowel toggle). `ArabicFlashcards.jsx`
+was deleted. Arabic: 49 phrases in `arabicPhrases.js` (NEEDS USER REVIEW),
+all 4 modes. `requiredLevel` is computed from the letters
+(`getTextLevel` in arabic.js; ة/ى count as ت+ه / ي+ا until taught). Arabic
+high scores live in the same JSON maps under `arabic:` keys (no schema
+change); Arabic "passed" is derived from those (≥85%), the
+`phrase_test_passed` column stays Amharic's. Type mode ignores harakat and
+accepts ا for أ إ آ; has an Arabic (101) keyboard guide. Vowel toggle is a
+per-device localStorage pref (`phrases_show_vowels`).
+Phrase unlocks after the 2026-12-18 level reorder: 0/3/3/10/20/31/49 by
+Level 1..7 (was 0/0/1/1/1/9/49). Most remaining Level-7 phrases are waiting on ع.
+Word-drill words (`arabicLevelWords.js`) are also level-computed now, a flat
+list grouped by `getTextLevel`.
+Original decisions:
+- MSA only, no dialect.
+- Fully vowelled by default, with a "Show short vowels" toggle that strips
+  U+064B–U+0652 at render time. Each phrase is stored once, fully vowelled.
+- No case endings (iʿrāb): كِتَاب not كِتَابٌ; romanization matches (kitāb,
+  not kitābun).
+
+**Done so far:**
+- `src/data/fidel.js` generalized: `FIDEL_ROWS` rows now hold a variable-length
+  `forms: [{order, char, romanization}]` array instead of fixed-7-slot
+  `chars`/`romanizations` arrays (labiovelar rows just omit orders 1-2 now
+  instead of padding with `null`). Verified byte-identical output (231 core +
+  27 extended = 258 chars, same ids) so existing users' saved progress/audio
+  paths are unaffected. `VOWEL_ORDERS` unchanged.
+- `src/data/arabic.js` (new): 28 base letters with positional forms
+  (Isolated/Initial/Medial/Final, 2 forms for the 6 non-connectors ا د ذ ر ز
+  و), grouped into 7 `LEVELS`. **Level order changed 2026-12-18** to the Alif
+  Baa textbook's sequence with common letters moved up: 1 ا ب ت ث ن · 2 و ي ل م ه ة
+  · 3 ج ح خ · 4 د ذ ر ز · 5 س ش ص ض · 6 ف ق ك ى · 7 ط ظ ع غ (+hamza seats).
+  Rationale + Alif Baa mapping in the LEVELS comment in arabic.js. **ة (taMarbuta)
+  and ى (alifMaqsura) added as real rows** (2 forms each, `wordFinalOnly`,
+  romanized a / aa, tagged "End of a word only" instead of non-connector).
+  Also has 6 hamza-seat rows (ء أ إ ؤ ئ آ) and `alifMaddah`, tagged
+  `extended: true` and gated the same way Amharic's archaic/labiovelar rows
+  are (Settings → Extended characters) — hamza's seat depends on
+  surrounding short vowels, genuinely irregular, so taught after the core
+  28. Plus `DIACRITICS` (fatḥa/ḍamma/kasra/sukūn/shadda/tanwīn) as
+  reference-only content (not part of the quiz/mastery flow — real printed
+  Arabic usually omits them, same role `PUNCTUATION` plays for Amharic).
+  **Superseded 2026-12-18:** short vowels are now taught + quizzed (see
+  "Short vowels" above); `DIACRITICS` is the data to build that on.
+  Presentation-form glyphs were generated via Python's
+  `unicodedata.lookup('ARABIC LETTER ... FORM')`, never hand-typed, to avoid
+  codepoint mistakes. **Not yet reviewed by the user for accuracy** — they
+  read Arabic fluently, do this before calling the content done.
+- `src/data/scripts.js` (new): registry mapping `language → {LEVELS, ROWS,
+  FORM_META, FORMS_EXPLAINER, REFERENCE, hasExtended, dir, font,
+  getLevelRows/getLevelChars/getAllChars/getRowById/...}` for `amharic` and
+  `arabic`. Components should resolve data through `getScript(language)`
+  here, not import `fidel.js`/`arabic.js` directly.
+- Language switch lives in the **header** (`.header-lang` in `App.jsx`,
+  next to the streak/sign-in), not Settings — a dropdown listing
+  `Object.values(SCRIPTS)`, so it scales to any number of registered
+  scripts without UI changes, not just a 2-way toggle. It briefly lived in
+  Settings first; moved on request since a "settings" page felt like the
+  wrong place for something used every session, not a one-time preference.
+- **First-run script picker** (`src/components/LanguagePicker.jsx`): a
+  full-screen modal shown once, only to accounts with zero existing
+  progress and no `activeLanguage` chosen yet — real card-per-script UI
+  (flag + label, pulled from a new `flag` field on each `SCRIPTS` entry —
+  🇪🇹/🇸🇦 — so a future 3rd script just needs its own `flag` added there,
+  no component changes), not a silent default.
+  Gating logic lives in `App.jsx`'s `onAuthChange` handler: shows only when
+  `!loaded.settings?.activeLanguage && !hasAnyProgress` (chars empty,
+  `highestUnlockedLevel` unset/1, `phraseTestPassed` falsy) — existing
+  pre-Arabic users also have no `activeLanguage` set, but their real
+  progress correctly rules the picker out for them; only a genuinely fresh
+  guest/account sees it. `makeDefaultProgress()` in `progress.js`
+  deliberately no longer pre-sets `settings.activeLanguage` at all (used to
+  eagerly default it to `DEFAULT_LANGUAGE`) — its *absence* is now exactly
+  the signal this feature depends on. Picking a script (including
+  re-picking via the header dropdown afterward) reuses the same
+  `setLanguage()`/`handleProgressUpdate` path either way.
+- Fixed a real cascading breakage from the `fidel.js` refactor above: every
+  place still reading the old `row.chars`/`row.romanizations` shape crashed.
+  `Dashboard.jsx` (module-top-level, crashed on every single page load,
+  this was the "completely blank" bug) and `LevelCard.jsx` (render-time,
+  crashed anytime a level card rendered — i.e. also on every Dashboard
+  visit) are why the whole app went blank; `FullChart.jsx`,
+  `WritingPractice.jsx`'s chart modal, `LessonMode.jsx`'s `IntroStep`, and
+  `LearnMode.jsx` were also broken (crash on navigating to those specific
+  screens) and are now fixed too. All six confirmed fixed, build passes.
+- **Language switch is now fully wired end-to-end for Learn, Quiz, Write
+  (Copy/Quiz/Progress sub-modes), and Lesson mode** — verified live in a
+  headless-browser smoke test (Playwright, since `chromium-cli` wasn't
+  available in this environment): switching to Arabic in Settings and
+  visiting each mode renders real Arabic rows/forms/romanization, quiz
+  choices are drawn from the Arabic pool, writing practice's canvas +
+  chart work, and switching back to Amharic is a clean regression (byte-for-byte
+  same UI as before this session, screenshotted both ways).
+  - `src/utils/progress.js`: every char/level function (`getCharState`,
+    `recordAnswer`, `isCharMastered`, `isLevelUnlocked`,
+    `getHighestUnlockedLevel`, `getUnlockedLevels`, `getLevelProgress`,
+    `getTotalStats`) now takes a `language = DEFAULT_LANGUAGE` param and
+    resolves level/char data via `getScript(language)` instead of importing
+    `fidel.js` directly. Storage-field naming is **generic, not a
+    per-language ternary**: `getLangCharsField`/`getLangHighestField`
+    return the bare legacy names (`chars`/`highestUnlockedLevel`) only for
+    whatever `DEFAULT_LANGUAGE` is (currently `'amharic'`, for backward
+    compat with existing saved progress), and derive `` `${language}Chars` ``
+    / `` `${language}HighestUnlockedLevel` `` for every other script —
+    adding a 3rd/4th script needs zero edits to these two functions.
+    `makeDefaultProgress()` correspondingly does **not** pre-seed a bucket
+    per non-default script (e.g. no `arabicChars: {}`) — `getCharState`
+    already falls back to `{}` for any missing field, so nothing needs
+    updating there either when a script is added.
+    `isLevel7Mastered`/`isReadModeUnlocked`/`READ_MODE_MIN_LEVEL`, and every
+    Dashboard-tree call site (`Dashboard.jsx`, `LevelCard.jsx`,
+    `FullChart.jsx`, `CommonPhrases.jsx`, `SentenceReader.jsx`'s
+    `LockedScreen`), now pass `'amharic'` **explicitly** rather than riding
+    the default param — that content is genuinely Amharic-only regardless
+    of what the fallback fabric decides is "default," so it shouldn't
+    silently follow if `DEFAULT_LANGUAGE` ever changed.
+  - `src/utils/quiz.js`'s `SOUND_GROUPS` mechanism needed **no changes** —
+    `soundsLike()`'s same-romanization check already treats Arabic's
+    positional forms (all 4 shapes of one letter share one romanization)
+    as "sounds the same," which is exactly correct behavior, so
+    `buildReverseChoices`/`pickReverseChar` already skip fair-question
+    generation for them without any Arabic-specific data needed.
+  - `unambiguousChars()` in `WritingPractice.jsx` fixed as planned: dedupes
+    by romanization (keeping the lowest-`order`/Isolated representative)
+    instead of dropping every colliding character — a strict improvement
+    for Amharic's existing sound-alike rows too, not just Arabic.
+  - `LearnMode.jsx`, `LessonMode.jsx` (`IntroStep`/`QuizStep`/`AudioStep`/
+    `MatchStep`), `QuizMode.jsx`, `WritingPractice.jsx` (`CopyMode`/
+    `WritingQuizMode`/`WritingProgressGrid`), `SessionSummary.jsx`, and
+    `MatchingGame.jsx` all now resolve data through `getScript(language)`
+    (via `src/data/scripts.js`) instead of importing `fidel.js` directly,
+    and accept a `language`/`script` prop threaded down from `App.jsx`.
+    `App.jsx` reads `progress.settings?.activeLanguage`, passes it to
+    each mode, and keys each mode component on
+    `` `${activeLanguage}-${level}` `` so switching language fully remounts
+    (resets in-component state like selected row/level) rather than
+    trying to patch state in place. `handleProgressUpdate` branches on the
+    answer's language: it always persists the right per-language
+    highest-level field, but the word-drill-triggering logic below that
+    (`LEVEL_WORDS`, `prevHighestLevel` ref, `pendingDrillLevel`) now
+    early-returns for any non-Amharic language, since that machinery is
+    Amharic vocabulary content with no Arabic equivalent yet.
+  - Narrow RTL + font: `.lang-arabic` in `App.css` overrides the
+    `--fidel-font` CSS variable (already the single choke point for all
+    Fidel/Arabic glyph rendering — see "Where to look" below), applied via
+    a `lang-${language}` class on each mode's outer `.page` div. Actual
+    Arabic glyph-bearing elements (`char-card`, `wq-answer-char`,
+    `chart-cell-char`, quiz choices, `MatchingGame` cards, etc.) also got
+    `dir={script.dir}` individually rather than relying on inheritance
+    alone. `Noto Naskh Arabic` added to `index.html`'s existing Google
+    Fonts `<link>` alongside `Noto Sans Ethiopic`. `MatchingGame.jsx`'s
+    hardcoded `mg-amharic` CSS class renamed to script-neutral `mg-script`
+    (same rule, `--fidel-font`-driven, just no longer mis-named for a
+    component that now renders either script).
+  - The full-alphabet chart (`FullChart.jsx`/`ChartModal.jsx`, both the
+    dedicated "Chart" nav page and the in-quiz "Chart peek" button) is now
+    fully language-aware — see below, no longer Amharic-only.
+
+**Known gaps / not done yet** (real limitations to know about, not silent):
+- **Arabic character audio — user still needs to spot-check pronunciation
+  quality.** All 113 Arabic character audio files now exist (generated this
+  session, see below) and are wired up correctly, but Claude can't actually
+  hear them — worth listening to a handful (especially the hamza-seat rows)
+  before considering the content itself done, same spirit as the
+  `arabic.js` data review below.
+- **`src/data/arabic.js`'s content is still not fully reviewed by the user
+  for accuracy** — spot-checking is turning up real bugs (see the alif-final-
+  form fix below), so this is a genuinely productive thing to keep doing,
+  not just a formality. Still the thing to do before calling the Arabic
+  content itself (not just the plumbing) done.
+- **`arabicLevelWords.js`/`arabicPhrases.js` are Claude-drafted content in a
+  language Claude doesn't speak natively — same review caveat as the
+  alphabet data, arguably more important here** since real words/phrases
+  are much easier to get subtly wrong than a fixed 28-letter alphabet.
+  Worth the user's review before treating this content as more than a
+  technical proof that the feature works.
+- Read Practice and Common-Phrases-style Flashcards are **no longer**
+  Amharic-only (see below) — Arabic has a small starter batch of each
+  (Levels 2-3 word-drill content, ~12 phrases). Numbers and Read mode
+  (long-form sentences/dialogues/stories) remain entirely Amharic-only,
+  out of scope for now. **Dashboard itself is no longer Amharic-only either**
+  (see further below) — it's fully language-aware, and its per-level
+  "Continue Lesson" CTA is what actually resolved the "Lesson mode has no
+  entry point" gap noted in earlier sessions: Dashboard computes
+  `highestUnlocked`/stats via the active `language`, so the
+  `onLevelAction('lesson', highestUnlocked)` call it fires flows straight
+  into `LessonMode` with the right script already, no dedicated fix needed.
+
+**Dashboard made language-aware** (`src/components/Dashboard.jsx`,
+`src/components/LevelCard.jsx`): both now accept a `language` prop (from
+`App.jsx`'s `activeLanguage`, same as every other mode) and resolve
+`getScript(language)` instead of hardcoding `fidel.js`/`'amharic'` — stats,
+highest-unlocked level, the level-cards list, and each card's rows/glyphs/
+progress-thresholds all switch to Arabic's data and mastery state when
+Arabic is active, verified live via Playwright (levels, row-sample glyphs,
+locked-level hints, and the Lesson/Learn/Quiz per-level buttons all correct
+for Arabic; switched back to Amharic and confirmed byte-for-byte the same
+UI as before). The **Quick Start** row and each level card's **"Read"**
+button (word-drill triggers) are hidden when a non-Amharic script is active
+rather than made to work — they point at Amharic-only content
+(`LEVEL_WORDS`) with no Arabic equivalent yet, so hiding was more honest
+than showing a button to nothing. Hero subtitle copy changed from the
+fixed "Learn the Ethiopian script..." to "Learn the {script.shortLabel}
+script..." (uses each `SCRIPTS` entry's new `shortLabel`), and the footer's
+character-count line is now derived from `script.ROWS` generically (a small
+`isExtendedRow()` helper normalizes fidel.js's two-flag `archaic`/
+`labiovelar` scheme and arabic.js's single `extended` flag into one check)
+instead of being hardcoded to Amharic's row data.
+
+**Per-script color theme, not just font** (`src/App.css`, `App.jsx`): the
+`.lang-{language}` wrapper class (previously only overrode `--fidel-font`)
+now moved up to wrap the whole `.app` shell — not just individual mode
+pages — so header/nav theming is covered too, and re-themes the actual
+brand palette (`--primary`/`--primary-light`/`--primary-dark`/`--green`/
+`--green-light`) under `.lang-arabic`, distinctly different from Amharic's
+Ethiopian-flag green/gold/red rather than the same palette with different
+letters on it. Went through four iterations in one session based on live
+user feedback each time (all screenshot-verified against the running app,
+not just built):
+1. First pass invented a deep-teal-and-maroon palette out of nothing.
+2. User: the pan-Arab colors are actually green/white/black/red (shared
+   across the Jordanian, Palestinian, Sudanese, Kuwaiti, UAE, Syrian, and
+   Iraqi flags — not any one nation's). Redone with `--primary` as
+   near-black (ink/calligraphy feel) and true green/red/gray accents.
+3. User: the black-led header/nav read as too harsh, wanted more green.
+   Rebalanced rather than just softening the black — green became the
+   actual primary (`#0b6e4f`, header/nav/"Lesson" button), black moved
+   down to a secondary accent (one flag-stripe segment, one stat-card
+   border). `#0b6e4f` is deliberately a different, deeper/more-emerald
+   shade than Amharic's brighter grass-green `#1a7a40` — same color
+   *family* as requested without landing back on "just Ethiopia's green
+   again," which was the original problem.
+4. A desktop screenshot from the user made a leftover problem obvious that
+   phone-width screenshots hadn't caught clearly: `--gold`/`--accent`
+   (kept as its own amber tone through passes 2-3 specifically to avoid
+   colliding with red="wrong answer") was still a genuinely off-palette
+   5th hue — visible on the "Mastered" stat card, and worse, muddying the
+   level card's "Lesson" button, whose `linear-gradient(--primary,
+   --accent)` faded from green into gold. Fixed by reusing the lighter
+   green (`--primary-light`) for `--accent`/`--gold` under `.lang-arabic`
+   instead — mastery stays visually distinct from the darker primary green
+   via lightness, not a separate hue, and the button gradient became a
+   clean green-to-green fade. One variable-level change cascaded correctly
+   everywhere `--gold`/`--accent` is used app-wide (stat card, `.btn-lesson`,
+   mastery badges/stars elsewhere).
+**Current state**: `--primary`/`--green` = deep emerald green (`#0b6e4f`),
+`--accent`/`--gold` = a lighter green (`#3f9d78`, reused from
+`--primary-light` — mastery indicators stay green, not amber), secondary
+accents from `--flag-2` (black, `#1c1c1e`) and `--flag-3` (red, `#c8102e`)
+show up in the hero flag-stripe and one stat-card border each. `--flag-4`
+is a neutral gray standing in for "white," which has no visible use as a
+border/stripe color against this app's light background (left implicit via
+the page/card surface instead of forced in anywhere). The palette is now
+strictly green/black/red/gray, matching what the user actually asked for.
+The Dashboard's `--flag-1..4` variables replaced what used to be **literal
+Ethiopian flag hex codes** (`#078930`/`#FCDD09`/`#DA121A`/`#0F47AF`)
+hardcoded directly into CSS rules with no variable at all — Amharic's
+`:root` defaults are exactly those old hex values (including its own
+still-gold `--gold`/`--accent`), so zero visual change there. The header's
+flag emoji is `SCRIPTS[activeLanguage]?.flag` (🇪🇹/🇸🇦) instead of a
+hardcoded 🇪🇹. `.btn-eth-green`/`.btn-eth-yellow` (Quick Start's
+"Lesson"/"Writing Quiz" buttons, the only two `btn-eth-*` variants that
+still show when Arabic is active) get a direct `.lang-arabic` gradient
+override since their gradients were literal hex, not var-driven — Writing
+Quiz's button specifically is red, not gold/green, since it isn't a
+mastery indicator and has no reason to borrow that color. Verified with
+Playwright after each iteration, including at desktop width for the last
+one: full app (header, nav, Dashboard, Learn, Quiz)
+reskins correctly when Arabic is selected, and switching back to Amharic
+reproduces the exact original look pixel-for-pixel every time.
+
+**Backend/cloud sync for Arabic progress — done this session, needs a
+production migration + redeploy before it's live:**
+- `db/schema.sql`: `char_progress`/`phrase_progress`/`number_progress`/
+  `reading_progress` each got a `language TEXT NOT NULL DEFAULT 'amharic'`
+  column and their PK widened to include it (`writing_progress`
+  deliberately did **not** — see the comment above it in schema.sql: every
+  script's char ids are already namespaced apart at the app-data level, and
+  `src/utils/writingProgress.js` has no per-language logic anywhere, so it
+  already worked correctly for Arabic with zero backend changes, confirmed
+  by testing). `user_settings` did **not** get its PK widened either
+  (would've duplicated genuinely global fields like `audio_enabled`/streak
+  across a row per language for no reason) — instead it keeps
+  `highest_unlocked_level` meaning "the default language's level"
+  (unchanged) plus a new `highest_unlocked_levels JSONB` column holding
+  `{[language]: level}` for every other script, mirroring
+  `getLangHighestField`'s bare-field-for-default/derived-field-for-everyone-else
+  split on the client. All of this is written as idempotent `ALTER TABLE
+  ... ADD COLUMN IF NOT EXISTS` + a `DO $$ ... $$` block per table that
+  checks the current PK's column count before widening it, so re-running
+  `schema.sql` (the established pattern here) is still always safe — tested
+  by running it twice locally, second run is a clean no-op, and confirmed
+  existing rows correctly backfilled `language='amharic'` with zero data
+  loss.
+- `server/routes/progress.js` rewritten: GET buckets `char_progress` rows by
+  their `language` column into the client's `chars`/`${lang}Chars` field
+  naming (`charsFieldName`/`levelFieldName` helpers derive the field name
+  from the language id via regex, no per-script hardcoding — a 3rd script
+  needs zero route changes). PUT does the reverse (`collectLangChars`/
+  `collectLangLevels`), upserting each language's chars under its own
+  `(uid, language, char_id)` row and merging non-default levels into
+  `user_settings.highest_unlocked_levels` with a per-key `Math.max` in JS
+  (done in JS rather than a single SQL expression — a per-key GREATEST over
+  a JSONB map has no clean one-shot SQL form; the existing default-language
+  column keeps using SQL `GREATEST` since that's a plain int). DELETE was
+  already language-agnostic (wipes all rows for the uid regardless of
+  column) and needed no changes.
+- No `firebase.js`/`progress.js` client changes were needed at all — the
+  client already sends its whole progress object (including
+  `arabicChars`/`arabicHighestUnlockedLevel` when present) on every save;
+  the gap was entirely that the server didn't know to look for those
+  fields yet.
+- Verified end-to-end against local Postgres + a locally-run backend
+  instance + real Firebase anonymous auth (Playwright, same-context reload
+  to force a fresh GET): answered an Arabic quiz question, confirmed the
+  resulting Postgres row has `language='arabic'`, and confirmed a page
+  reload's GET response correctly reassembles it into `arabicChars`. Test
+  rows cleaned up afterward.
+- **Still needs, before this is live for real users**: run the new
+  `ALTER TABLE`/`DO` blocks from `db/schema.sql` against Neon via the SQL
+  Editor at console.neon.tech (same manual step as every past schema
+  change here — nothing runs this automatically), then a manual Render
+  redeploy of `server/` per the usual deployment checklist below.
+
+**Arabic character audio — generated this session, all 113 files exist and
+are wired up.** Decision needed first: what should each letter's audio
+actually *say*, since a bare consonant alone isn't pronounceable? Confirmed
+with the user: consonant + short fatḥa vowel (e.g. ب → بَ, "ba"), matching
+the phonetic-sound teaching style the app already uses (cards ask "what
+*sound* does this make", not "what's this letter's name"). ا and آ are
+already self-contained long-ā values and get no added vowel.
+- `src/data/arabic.js`: new `getAudioText(row)` export computing that text
+  per row (every positional form of one letter sounds identical, so all of
+  a row's forms share one recording) — single source of truth, used by both
+  the generation script and the client's browser-speech fallback so they
+  never say different things.
+- `getAllChars()` in both `fidel.js` and `arabic.js` now stamp a
+  `language` field onto every char object (`'amharic'`/`'arabic'`); Arabic's
+  also gets `audioText`. The few places that hand-build char-shaped objects
+  instead of going through `getAllChars()` (`LearnMode.jsx`'s row-forms map,
+  `LessonMode.jsx`'s `IntroStep`, `WritingPractice.jsx`'s
+  `WritingProgressGrid`) were updated to stamp the same two fields via
+  `script.id`/`script.getAudioText?.(row)` — `scripts.js`'s registry now
+  exposes `getAudioText` only on Arabic's entry (Amharic doesn't need it,
+  each form's `char` is already the exact sound to speak).
+- `src/utils/audio.js`: `playCharAudio` now resolves its browser-speech
+  fallback voice by the character's own `language` (a new
+  `resolveVoiceForLanguage(language)`, Map-cached per language instead of
+  the old single `_amharicVoice` variable) instead of always assuming
+  Amharic, and speaks `charObj.audioText || charObj.romanization` (Arabic
+  uses the real vowelized text; Amharic's fallback is byte-identical to
+  before). Every other `play*Audio` function (phrases/numbers/words/
+  sentences/dialogues/stories) is unchanged — they're Amharic-only content
+  and still always use the am-ET voice specifically.
+- `scripts/find-missing-audio.js` now also checks character audio for both
+  scripts (previously it only covered phrases/sentences/dialogues/stories/
+  words — character audio existed already for Amharic but was never
+  actually tracked by this pipeline). `scripts/generate-missing-audio.js`
+  picks its Google Cloud TTS voice per-entry now (`am-ET` FEMALE / `ar-XA`
+  FEMALE) instead of hardcoding Amharic's.
+- Actually ran the generation (the existing `GOOGLE_API_KEY` in
+  `server/.env`, already used by the live-sentence-generator feature,
+  worked against the plain TTS `text:synthesize` endpoint too) — all 113
+  Arabic character files generated successfully on the first pass,
+  `find-missing-audio.js` now reports 0 missing for either script. Verified
+  in the running app via Playwright that `playCharAudio` actually fetches
+  and plays the new local MP3s (HTTP 206 on `/audio/alif_1.mp3` etc.), not
+  falling through to the browser-speech path. Files are untracked in git as
+  of this session (same as any other new content batch) — need `git add`
+  + commit like the rest of this session's work once reviewed.
+- **Not verified: actual pronunciation quality.** Claude can't listen to
+  audio — the user should spot-check a handful, especially the hamza-seat
+  rows (extended content, gated behind Settings → Extended characters),
+  before treating this as fully done.
+
+**Full alphabet chart made language-aware** (`src/components/FullChart.jsx`,
+`ChartModal.jsx`): both now take a `language` prop and resolve via
+`getScript(language)` instead of hardcoding `fidel.js`'s `FIDEL_ROWS`/
+`LEVELS`/`VOWEL_ORDERS` — the dedicated "Chart" nav page and the in-quiz
+"Chart peek" button (`QuizMode.jsx`, `LessonMode.jsx`'s `QuizStep`, both
+previously restricted to `language === 'amharic'` since this component
+wasn't ready yet — that restriction is gone now) both work correctly for
+Arabic. The row/level rendering logic generalized cleanly (form-lookup,
+locked/mastered/seen states, per-cell audio — all already language-
+parameterized via `progress.js`/`playCharAudio`), but Amharic's
+supplementary rows split into two *named* categories (labiovelar/archaic,
+each with its own explainer text) while Arabic's hamza-seat rows are one
+undifferentiated "Extended" group — instead of forcing both shapes through
+one interface, `FullChart.jsx` branches once on `script.id === 'amharic'`
+for the dual-category case and falls through to a generic single-category
+renderer (driven by a new `EXTENDED_INFO` string on Arabic's `scripts.js`
+registry entry) for everything else. The header key row (`Order: 1 ä 2 u
+...` for Amharic) now reads `script.FORM_META` generically, showing
+position labels (`Form: 1 Isolated 2 Initial ...`) for Arabic instead.
+Verified with Playwright: Arabic chart renders all 7 levels + the hamza
+"Extended" section with its info toggle correctly, the in-quiz Chart-peek
+modal opens mid-Arabic-quiz and correctly highlights the just-answered
+character, and Amharic is an exact functional regression (one intentional
+copy change: the page title is now `Full {script} Chart`, e.g. "Full
+Amharic Chart" instead of the old hardcoded "Full Fidel Chart", so it
+reads correctly for any script).
+
+**Real data bug fixed in `src/data/arabic.js`**: found by the user looking
+at the newly-built chart, not by Claude. Alif and its three hamza-seated
+variants (`alif`, `alifHamzaAbove`, `alifHamzaBelow`, `alifMaddah` — the
+"weak"/alif-family letters) all had their **Final** positional form (order
+4) set to the exact same codepoint as their **Isolated** form (order 1),
+so the chart showed two identical-looking glyphs instead of the Final
+form's actual presentation-form glyph (which carries a small connecting
+hook where it joins the preceding letter — e.g. ا vs. the correct ﺎ).
+Every other 2-form ("doesn't connect forward") letter — د ذ ر ز و — already
+had this right; only the alif family didn't. Fixed using the same
+generation method the file's own header comment describes for every other
+presentation-form glyph in it (Python's `unicodedata.lookup('ARABIC
+LETTER ... FINAL FORM')`, never hand-typed): `ﺎ` (U+FE8E) for alif, `ﺄ`
+(U+FE84) for `alifHamzaAbove`, `ﺈ` (U+FE88) for `alifHamzaBelow`, `ﺂ`
+(U+FE82) for `alifMaddah`. Wrote a quick one-off duplicate-glyph checker
+across all of `ARABIC_ROWS` afterward to confirm no other row has the same
+class of bug — none do. Verified visually via Playwright screenshot that
+the Final-form cells now render the hooked glyph, distinct from Isolated.
+
+**Fixed a real double-voice audio bug affecting every `play*Audio` function**
+(`src/utils/audio.js`, found by the user: "when i press the first lesson it
+plays alif in both male and female voice"). Root cause: React
+`StrictMode` (enabled in `main.jsx`) double-fires effects on mount in dev,
+so `LessonMode.jsx`'s `IntroStep` autoplay effect called `playCharAudio`
+twice for the same character. The first call's local-MP3 `audio.play()`
+got interrupted (paused) by the second call before it could start,
+rejecting with an `AbortError` — but the code treated *any* rejection as
+"file missing, fall back to speech synthesis," so the first (superseded)
+call spoke via browser TTS while the second call's real recording played
+underneath it: two different voices at once. Confirmed the exact mechanism
+with a Playwright test that intercepted `HTMLMediaElement.play()` and
+`speechSynthesis.speak()` — saw one `REJECTED (AbortError)` / one
+`RESOLVED` pair, and (pre-fix) a `SPEAK` call riding along with the
+rejection. Fixed with a module-level `playToken` counter: every
+`play*Audio` call bumps it via `beginPlayback()`, and before falling
+through to a TTS fallback each function now checks `isCurrentToken(token)`
+— a superseded call detects it's stale and quietly returns instead of
+speaking. Applied uniformly to all eight local-file-then-TTS-fallback
+functions (`playCharAudio`, `playPhraseAudio`, `playNumberAudio`,
+`playWordAudio`, `playSentenceAudio`, `playSentenceWordAudio`,
+`playDialogueLineAudio`, `playStoryPageAudio`), not just the one the user
+happened to notice — they all shared the identical latent bug. Re-ran the
+same instrumented test after the fix: still one `REJECTED`/one `RESOLVED`
+pair (StrictMode still double-fires, that's expected and harmless), but
+zero `SPEAK` calls now. `npm run build` clean.
+
+**Read Practice and Flashcards added for Arabic** — a small starter batch
+(user explicitly declined full parity with Amharic's ~86 phrases / 7 levels
+of words; wanted the quick-start buttons working end-to-end first, more
+content later), same incremental spirit as how Amharic's own content grew.
+- `src/data/arabicLevelWords.js`: real, hand-verified words for **Levels
+  2-3 only** (8 each). Letter availability is the real constraint here —
+  Arabic's rows are grouped by visual family for the alphabet lessons (ب ت
+  ث together, ج ح خ together, ...), not frequency, so several of the
+  language's most common letters (ل م ن و ي) aren't available until Level
+  6-7. Every word uses only letters taught by that level or earlier, and is
+  fully vocalized (harakat included) — unvocalized Arabic carries no
+  short-vowel information at all, so there'd be nothing to sound out
+  otherwise. Field name is `text`, not `amharic` — see below.
+- `src/data/arabicPhrases.js`: ~12 freshly-curated everyday phrases
+  (greetings/courtesy — user explicitly wanted a fresh set, not translations
+  of amharicPhrases.js's list). Not level-gated (no `requiredLevel`, unlike
+  Amharic's phrases) since it's a small fixed set. Ids prefixed `ar_` so
+  they never collide with amharicPhrases.js's ids.
+- `src/components/ArabicFlashcards.jsx`: new, deliberately **not** a
+  generalization of `CommonPhrases.jsx` (that file is ~1200 lines —
+  browse/flashcard/typing/final-test modes, gendered variants, high
+  scores — all Amharic-specific complexity not worth retrofitting for a
+  12-phrase starter). A smaller single-mode flashcard loop instead, reusing
+  `phraseProgress.js` (already fully generic, zero changes needed — same
+  precedent as `writingProgress.js` working for Arabic characters with no
+  backend changes) and the exact same CSS classes as `CommonPhrases.jsx`'s
+  `FlashcardMode` (`.phrase-flashcard`, `.pfc-*`, `.session-summary-box`,
+  ...) so it needed zero new CSS. `App.jsx`'s `'phrases'` page now branches
+  on `activeLanguage`: `CommonPhrases` for Amharic, `ArabicFlashcards` for
+  everything else.
+- `WordReadingExercise.jsx` (Read Practice) generalized: a `getWordText()`
+  helper checks `word.amharic ?? word.text` rather than renaming
+  `levelWords.js`'s `amharic` field on its 137 already-working entries
+  (real regression risk for zero benefit) — new Arabic content just uses
+  `text` instead. Retry/dedup tracking switched from keying on display text
+  to `word.id` (safer, and now needed since `getWordText` means display
+  text alone can't reliably key a Set).
+- `src/utils/audio.js`: `playWordAudio` and `playPhraseAudio` generalized
+  the same way `playCharAudio` was two sessions ago (voice resolved via
+  `resolveVoiceForLanguage(word.language)`, text via
+  `word.amharic || word.text` / `phrase.amharic || phrase.arabic`) — the
+  many gendered/formal/group-variant fields on Amharic phrase objects
+  simply don't exist on Arabic ones, so those branches already no-op
+  correctly with no extra guards needed.
+- `App.jsx`'s word-drill machinery (`isDrillEligible`, the seen-drill
+  localStorage key, `LEVEL_WORDS` lookups, the drill-trigger logic in
+  `handleProgressUpdate`) — previously flatly Amharic-only (`if (language
+  !== 'amharic') return`) — now branches on `getScript(language).LEVEL_WORDS`
+  instead, and tracks "highest level last render" **per language**
+  (`prevHighestLevelByLang`, a lazily-populated object keyed by language,
+  replacing the old single Amharic-only ref) so leveling up in Arabic can
+  trigger its own word-drill popup independently of Amharic's. The
+  Level-7-mastery special case (`isLevel7Mastered`) stays hardcoded
+  Amharic-only — no other script's word content reaches its final level
+  yet. `Dashboard.jsx`'s "Read Practice"/"Flashcards" quick-start buttons
+  and `LevelCard.jsx`'s per-level "Read" button now check
+  `script.LEVEL_WORDS`/`script.hasPhrases` (new registry fields) instead of
+  a hardcoded `language === 'amharic'`.
+- Audio generated the same way as the character-audio pass: extended
+  `scripts/find-missing-audio.js`/`generate-missing-audio.js` to cover the
+  new word/phrase content, ran it with the existing `GOOGLE_API_KEY`, all
+  28 files (16 words + 12 phrases) generated successfully on the first
+  pass, `find-missing-audio.js` reports 0 missing.
+- **Found and fixed a real, unrelated regression while checking whether
+  the existing cloud-sync pipeline would "just work" for Arabic phrases**
+  (it does, by the same ID-namespacing logic as `writing_progress`): the
+  previous session's schema migration had widened `phrase_progress`/
+  `number_progress`/`reading_progress`'s primary keys to `(uid, language,
+  ...)` "as cheap insurance," but their routes' `ON CONFLICT (uid,
+  phrase_id)` clauses (etc.) were never updated to match — meaning saving
+  a *second* update to any already-existing phrase/number/reading-progress
+  row would have thrown a Postgres error the moment that migration reached
+  a real database. Caught before it ever reached Neon (only run locally).
+  Reverted the column/PK-widening on those three tables entirely rather
+  than fixing the routes to match — unlike `char_progress` (where the
+  *client* genuinely splits state by language, `progress.chars` vs.
+  `progress.arabicChars`, so the server needs the column to bucket GET
+  responses correctly), none of these three ever get read back split by
+  language, so the column was serving no purpose to begin with. Verified
+  by re-running `schema.sql` against local Postgres: all three tables back
+  to their original 2-column PKs, no `language` column, re-running the
+  file again is a clean no-op.
+- Verified with Playwright end-to-end, including simulating Level 1
+  mastery via localStorage to unlock Level 2's word content (a fresh test
+  account starts locked, correctly showing "Finish Level 1..."): Flashcards
+  session (flip, grade, score tracking, advancing to the next phrase) and
+  Read Practice's Level 2 word drill (reveal, romanization + meaning +
+  audio, grading) both work correctly end-to-end for Arabic. `npm run
+  build` clean throughout.
+- **Home page (Dashboard) Quick Start button colors iterated 3x more in
+  this same conversation** based on live user feedback on the *specific*
+  new buttons this work exposed: "Writing Quiz"/"Read Practice" both
+  rendered red (a real clash — Writing Quiz had inherited the Arabic
+  red override from an earlier pass, while Read Practice's default
+  Amharic red gradient happened to be a similar hue) and "Flashcards" was
+  still literally blue (never themed for Arabic at all, straight off the
+  actual pan-Arab palette) — fixed so all four Quick Start buttons are
+  distinct colors drawn from the real palette. Then: user found the
+  resulting black/gray flat-grayscale buttons "bland" next to the vivid
+  green/red ones — warmed both into bronze/leather-black (Writing Quiz)
+  and parchment/champagne-silver (Flashcards) gradients instead of flat
+  desaturated gray, which reads as designed rather than just "colorless."
+
+**Whole-page color coherence pass** ("can you make the colors of the whole
+page more coherent"): grepped `App.css` for every hardcoded hex color
+outside the `:root`/`.lang-arabic` variable blocks — the per-page/per-
+button spot-fixes so far had left several small pieces of chrome still
+hardcoded to Amharic-specific colors that never got swept up. Found and
+fixed:
+- **`.dashboard-page .hero-title`** (the big "Polyglyph" heading) — was a
+  literal `linear-gradient(135deg, #0d5c2e, #8b0d10)` (dark green → dark
+  red) with a code comment literally reading `/* Dashboard — Ethiopian
+  flag theme */`, completely unthemed. This is what made "Polyglyph" look
+  muddy olive-brown in every Dashboard screenshot this whole conversation,
+  Amharic included — a green→red blend is inherently brownish right at
+  the text midpoint, just not flagged as "wrong" for Amharic since green
+  and red are 2 of its 3 flag colors so it still read as "on brand" despite
+  the muddy rendering. Replaced with a same-hue `var(--primary-dark)` →
+  `var(--primary)` gradient — properly themed *and* fixes the muddy-text
+  problem for both scripts, not just Arabic. This is a genuine, deliberate
+  visual change to Amharic too (not byte-identical to before this pass),
+  but strictly a quality improvement, not a regression.
+- **`.tip-box`** (Learn Mode's "How positional/vowel forms work" box) had a
+  hardcoded `#ffe082` (bright yellow) border even though its background/
+  summary-text already correctly used `var(--gold-light)`/`var(--gold)` —
+  now the border does too, so it doesn't sit oddly yellow on an otherwise
+  green Arabic page.
+- **`.chart-cell-mastered`** (Full Chart's mastered-cell styling) had the
+  same pattern — themed `background`, hardcoded `#d4b840` border. Fixed to
+  `var(--gold)`.
+- **Three separate hover/selected states** (`.btn-read:hover`,
+  `.mg-card:hover`, `.mg-selected` — the per-level "Read" button and
+  MatchingGame's match-step cards) all used a hardcoded light periwinkle-
+  blue `#EEF0FC`, a leftover from Amharic's original 4-color quick-start
+  set (which included blue) that never got swept into the variable system.
+  Switched all three to `var(--green-light)`, tying them to each script's
+  actual primary color instead of a hardcoded blue that doesn't exist
+  anywhere in the Arabic palette at all.
+- Deliberately left `.header-streak`'s flame icon color (`#ffb020`, bright
+  orange) alone — "streak fire" being orange is such a universal, expected
+  UI convention (independent of brand palette) that theming it away felt
+  more likely to look wrong than leaving it, unlike the fixes above which
+  were all genuine leftover-Amharic-default bugs.
+- Verified with Playwright: Arabic Dashboard/Learn now read as coherently
+  green-forward throughout (no more stray yellow/blue), and Amharic
+  reproduces the same look as always except for the now-cleaner hero title
+  gradient. `npm run build` clean.
+
 ## Recently shipped (most recent first)
 - **Stories batch expanded 4 → 12**, pulling the rest of the low-hanging fruit
   from the same African Storybook GitHub markdown mirror
@@ -357,10 +1058,9 @@ partner across sessions.
   level-up, or full Level 1 mastery), not just level-up.
 
 ## Known non-critical issues / deliberately left alone
-- **`src/components/MixedReview.jsx` is dead code** — not imported or
-  referenced anywhere in `App.jsx`, not reachable from any nav path. It still
-  got the same fixes as everything else (scroll bars, emoji swap) for
-  consistency, but this can't be verified live until/unless it's reconnected.
+- **`MixedReview.jsx` was deleted (2026-12-18)** — it had been dead code
+  (never imported) and recorded answers without a language, so it would have
+  logged Arabic answers as Amharic if ever reconnected. Git history has it.
 - **`src/data/fidel.js` character notes still contain 💡 as literal content**
   (not a UI icon) — rendered as plain text via `{c.note}` at 5+ call sites.
   Explicitly out of scope for the icon redesign (that pass was about UI
@@ -425,6 +1125,13 @@ partner across sessions.
 - Read-mode vocabulary audit: `scripts/validate-reading-vocab.js`,
   `src/utils/readingVocab.js` (allowed-vocab builder/checker), `src/data/cognates.js`
   (centralized loanwords/proper nouns not in `amharicPhrases.js`)
+- Multi-script architecture (Arabic in progress, see "In progress" above):
+  `src/data/scripts.js` (the registry — resolve data through this, not
+  `fidel.js`/`arabic.js` directly, and the one place `DEFAULT_LANGUAGE`
+  is defined), `src/data/arabic.js` (Arabic alphabet + hamza seats +
+  diacritics). The old plan file `~/.claude/plans/mutable-greeting-flame.md`
+  is gone; decisions now live in this file. Language switch UI: `.header-lang` in `App.jsx`
+  (header dropdown, not Settings).
 
 ## Separate from this file
 The user-preferences/feedback/stable-facts memory system at
