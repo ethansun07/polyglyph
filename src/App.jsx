@@ -29,6 +29,7 @@ import LessonMode from './components/LessonMode.jsx';
 import SentenceReader from './components/SentenceReader.jsx';
 import { LEVEL_WORDS } from './data/levelWords.js';
 import { getHighestUnlockedLevel, isLevel7Mastered, isReadModeUnlocked } from './utils/progress.js';
+import { SITE_NAME } from './config/site.js';
 
 // Levels 1-6 finish their word drill when the next level unlocks. Level 7 has
 // no level 8 to unlock, so it's eligible once level 7 mastery itself is hit.
@@ -342,7 +343,7 @@ export default function App() {
       <header className="app-header">
         <div className="header-brand">
           <span className="header-flag">🇪🇹</span>
-          <span className="header-title">Polyglyph</span>
+          <span className="header-title">{SITE_NAME}</span>
         </div>
         <div className="header-right">
           {streak > 0 && (

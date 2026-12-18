@@ -10,6 +10,13 @@ export const VOWEL_ORDERS = [
   { order: 7, label: '7th',  symbol: 'o',  hint: 'oh (like "o" in "go")' },
 ];
 
+// Content for the "how do the multiple forms work" explainer box — kept
+// alongside VOWEL_ORDERS since it's Ge'ez-specific framing.
+export const FORMS_EXPLAINER = {
+  title: 'How the 7 orders work',
+  intro: 'Every Fidel row shows the same consonant paired with each of 7 vowels, in this order:',
+};
+
 // ─── Fidel Rows ───────────────────────────────────────────────────────────────
 // Each row has:
 //   id            unique slug used in progress keys and audio file names

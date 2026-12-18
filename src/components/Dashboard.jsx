@@ -7,6 +7,7 @@ const coreCharCount = FIDEL_ROWS.filter(r => !r.archaic && !r.labiovelar)
 const extCharCount = FIDEL_ROWS.filter(r => r.archaic || r.labiovelar)
   .reduce((sum, r) => sum + r.chars.filter(Boolean).length, 0);
 import LevelCard from './LevelCard.jsx';
+import { SITE_NAME } from '../config/site.js';
 
 export default function Dashboard({ progress, onNavigate, onLevelAction }) {
   const stats = getTotalStats(progress);
@@ -18,7 +19,7 @@ export default function Dashboard({ progress, onNavigate, onLevelAction }) {
   return (
     <div className="page dashboard-page">
       <div className="dashboard-hero">
-        <h1 className="hero-title">Polyglyph</h1>
+        <h1 className="hero-title">{SITE_NAME}</h1>
         <p className="hero-sub">Learn the Ethiopian script, one row at a time.</p>
         <div className="hero-flag-stripe">
           <span /><span /><span />
