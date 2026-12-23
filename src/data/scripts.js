@@ -156,14 +156,13 @@ export const SCRIPTS = {
     flag: '🇸🇦',
     dir: 'rtl',
     font: "'Noto Naskh Arabic', serif",
-    hasExtended: true, // only the rare hamza seats ؤ ئ, gated by the "extended chars" setting
+    hasExtended: false, // no optional letters since ؤ ئ became core (2026-12-22)
     // Level 6, like Amharic: with the final 2026-12-18 order every common
     // letter (including ع, Level 5, and the main hamza letters, Level 3) is in
     // by then; Level 7 only adds the four "heavy" letters.
     READ_MIN_LEVEL: 6,
     // No Arabic reading content yet: the Read tab shows a coming-soon screen
     hasReadContent: false,
-    EXTENDED_SETTING_DESC: 'Adds the two rarer hamza letters, ؤ (on waw) and ئ (on a dotless ya), to lessons and quizzes. Which seat a hamza takes follows rules with exceptions, so these are optional and come in Level 7. The common hamza letters (ء أ إ آ) are always taught, in Level 3. Off by default.',
     FORM_META: arabic.POSITION_FORMS,
     FORMS_EXPLAINER: arabic.FORMS_EXPLAINER,
     REFERENCE: arabic.DIACRITICS, // supplementary reading content, not part of the quiz/mastery flow

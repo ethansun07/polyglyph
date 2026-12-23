@@ -62,8 +62,8 @@ export default function Settings({ progress, onProgressUpdate, user }) {
     <div className="page">
       <h2 className="page-title"><SettingsIcon size={22} className="page-title-icon" /> Settings</h2>
 
-      {/* Extended characters */}
-      <div className="settings-section">
+      {/* Extended characters (only scripts that have optional letters) */}
+      {getScript(language).hasExtended && <div className="settings-section">
         <h3 className="settings-section-title"><Type size={16} /> Characters</h3>
         <div className="settings-row">
           <div>
@@ -78,7 +78,7 @@ export default function Settings({ progress, onProgressUpdate, user }) {
             {progress.settings?.extendedChars ? 'On' : 'Off'}
           </button>
         </div>
-      </div>
+      </div>}
 
       {dialectOptions.length > 1 && (
         <div className="settings-section">

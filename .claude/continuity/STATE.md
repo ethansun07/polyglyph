@@ -338,9 +338,9 @@ Original decisions:
   و), grouped into 7 `LEVELS`. **Level order changed 2026-12-18** to the Alif
   Baa textbook's sequence with common letters moved up, then adjusted the same
   day to spread phrases out: 1 ا ب ت ث ن · 2 و ي ل م ه ة · 3 ج ح خ ء أ إ آ ·
-  4 د ذ ر ز ك · 5 س ش ع غ · 6 ف ق ى · 7 ط ظ ص ض (+ ؤ ئ optional; ك moved
+  4 د ذ ر ز ك · 5 س ش ع غ · 6 ف ق ى ؤ ئ · 7 ط ظ ص ض (ؤ ئ core in L6 since 2026-12-22, were optional in L7; ك moved
   from 6 to 4 because 13 phrases waited only on it). The common
-  hamza letters are core (not extended) since 2026-12-18; only ؤ ئ are extended.
+  hamza letters are core (not extended) since 2026-12-18; ؤ ئ too since 2026-12-22 (Level 6). Arabic has NO extended rows now: hasExtended false, Settings hides the Extended toggle for Arabic, EXTENDED_INFO null. Phrases per level now 0/6/9/18/25/19/11.
   Rationale + Alif Baa mapping in the LEVELS comment in arabic.js. **ة (taMarbuta)
   and ى (alifMaqsura) added as real rows** (2 forms each, `wordFinalOnly`,
   romanized a / aa, tagged "End of a word only" instead of non-connector).

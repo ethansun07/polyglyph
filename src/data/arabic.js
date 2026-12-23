@@ -77,7 +77,9 @@ export const FORMS_INTRO = {
 
 // Shown in the full-chart's "Extended" section (FullChart.jsx) — same role
 // LABIOVELAR_INFO/ARCHAIC_INFO play for fidel.js's supplementary rows.
-export const EXTENDED_INFO = 'The hamza (ء) is a glottal stop written on one of several "seats" depending on the surrounding vowels. The common ones (ء أ إ آ) are taught in Level 3. These two, ؤ (on waw) and ئ (on a dotless ya), follow seat-choice rules with exceptions, so they\'re optional. Enable them in Settings → Extended characters to include them in quizzes.';
+// No optional ("extended") Arabic letters since ؤ ئ became core in Level 6
+// (2026-12-22), so FullChart has no Extended section to explain.
+export const EXTENDED_INFO = null;
 
 function forms(...pairs) {
   return pairs.map(([order, char, romanization]) => ({ order, char, romanization }));
@@ -291,13 +293,14 @@ export const ARABIC_ROWS = [
     note: '💡 ى (alif maqsura) only comes at the end of a word. It looks like ي without its dots but sounds like ا (a long "aa"): عَلَى (3alaa, "on").',
   },
 
-  // ── Hamza seats (extended, opt in via Settings → Extended characters) ─────
+  // ── Hamza seats ───────────────────────────────────────────────────────────
   // The hamza (glottal stop, ') is written on one of several "seats" depending
   // on the surrounding short vowels — the sound never changes, only the seat
   // does, so every row below romanizes as ' (apostrophe). Since 2026-12-18 the
   // common ones (ء أ إ آ) are core letters taught in Level 3: they're in a huge
-  // number of everyday words (أَنَا, أَيْن, إِنْ شَاءَ اللَّه). Only ؤ and ئ, the
-  // rarer seats with the irregular rules, stay optional (\`extended\`) in Level 7.
+  // number of everyday words (أَنَا, أَيْن, إِنْ شَاءَ اللَّه). ؤ and ئ were optional
+  // ("extended", Level 7) until 2026-12-22; now core in Level 6: their seat rules
+  // only matter for spelling, and phrases (عَائِلَة, الْجَزَائِر) already use ئ.
   {
     id: 'hamza',
     baseName: 'ء',
@@ -319,16 +322,14 @@ export const ARABIC_ROWS = [
   {
     id: 'wawHamza',
     baseName: 'ؤ',
-    extended: true,
     forms: forms([1, 'ؤ', '\''], [4, 'ﺆ', '\'']),
-    note: '💡 ؤ is hamza seated on waw, written when the hamza sits next to a "u" sound, e.g. سُؤَال (su\'aal, "question").',
+    note: '💡 You met hamza (ء, a catch in the throat) in Level 3. Here it sits on و. It\'s still just the hamza sound: the و is only its seat. Mostly next to a "u" sound, e.g. سُؤَال (su\'aal, "question").',
   },
   {
     id: 'yaHamza',
     baseName: 'ئ',
-    extended: true,
     forms: forms([1, 'ئ', '\''], [2, 'ﺋ', '\''], [3, 'ﺌ', '\''], [4, 'ﺊ', '\'']),
-    note: '💡 ئ is hamza seated on a dotless ya, written when the hamza sits next to an "i" sound, e.g. رَئِيس (ra\'ees, "president"). Unlike the other seats, it takes all 4 positional forms.',
+    note: '💡 You met hamza (ء) in Level 3. Here it sits on a ي without its dots, and is read as the hamza sound, not "y". Mostly next to an "i" sound, e.g. عَائِلَة (3aa\'ila, "family"). Unlike the other seats, it joins on both sides, so it has all 4 shapes.',
   },
   {
     id: 'alifMaddah',
@@ -651,8 +652,8 @@ export const LEVELS = [
   { level: 3, rowIds: ['jim', 'ha2', 'kha', 'hamza', 'alifHamzaAbove', 'alifHamzaBelow', 'alifMaddah'] },
   { level: 4, rowIds: ['dal', 'dhal', 'ra', 'zay', 'kaf'] },
   { level: 5, rowIds: ['sin', 'shin', 'ayn', 'ghayn'] },
-  { level: 6, rowIds: ['fa', 'qaf', 'alifMaqsura'] },
-  { level: 7, rowIds: ['ta2', 'za', 'sad', 'dad', 'wawHamza', 'yaHamza'] },
+  { level: 6, rowIds: ['fa', 'qaf', 'alifMaqsura', 'wawHamza', 'yaHamza'] },
+  { level: 7, rowIds: ['ta2', 'za', 'sad', 'dad'] },
 ];
 
 // ─── Helpers (mirrors fidel.js exactly) ───────────────────────────────────────
