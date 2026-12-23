@@ -43,7 +43,7 @@ partner across sessions.
 Pushed to main → Vercel. Arabic is labeled Beta in the script pickers;
 Egyptian/Levantine/Gulf dialects beta, Iraqi/Sudanic/Maghrebi "coming soon",
 Arabic Read "coming soon" behind its Level 6 lock.
-**Backend steps the user must do (not doable from here):**
+**Backend migration DONE 2026-12-22** (schema run on Neon, Render redeployed at 244c1e0, live save/load verified for both scripts). Production DB is Neon (DATABASE_URL); the Render Postgres `polyglyph-db` is unused. Original steps, for reference:
 1. Run db/schema.sql on Neon (idempotent; it migrates char_progress to a
    (uid, language, char_id) key and adds user_settings.highest_unlocked_levels).
 2. Immediately redeploy the backend on Render (`polyglyph-api-a74k`): the new
@@ -52,7 +52,7 @@ Arabic Read "coming soon" behind its Level 6 lock.
 Until both are done: Amharic progress saves normally (new frontend sends the same
 fields); Arabic progress does NOT persist to the cloud and is lost on reload.
 
-## Admin page split by script + feature usage tracking (2026-12-22, not yet pushed at time of writing)
+## Admin page split by script + feature usage tracking (2026-12-22, live)
 - New `activity` table (uid, language, feature, day, count) in db/schema.sql; part of
   the same migration run. POST /api/activity counts one open; GET /api/activity/summary
   (admin only, excludes the admin's own account) gives per-feature users 7d/30d/all,
