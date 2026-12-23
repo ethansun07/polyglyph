@@ -735,7 +735,7 @@ a { color: var(--primary); }
 }
 .level-card.level-locked .level-badge { color: var(--locked-text); }
 
-.level-row-samples { display: flex; gap: 4px; }
+.level-row-samples { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: 0.5rem; }
 .level-sample-char {
   font-family: var(--fidel-font);
   font-size: 1.4rem;

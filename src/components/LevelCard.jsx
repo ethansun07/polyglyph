@@ -21,7 +21,8 @@ export default function LevelCard({ levelNum, progress, onAction, showStartHint 
           {unlocked ? `Level ${levelNum}` : <><Lock size={15} strokeWidth={2.25} /> Level {levelNum}</>}
         </div>
         <div className="level-row-samples">
-          {rows.slice(0, 5).map(r => (
+          {/* Every row in the level (at most 7), so none looks missing */}
+          {rows.map(r => (
             <span key={r.id} className="level-sample-char" dir={script.dir}>{r.baseName}</span>
           ))}
         </div>
