@@ -452,7 +452,8 @@ export const VOWEL_LESSONS = [
     title: 'Long vowels & sukun',
     subtitle: 'oo · ee · ay · aw · sukun',
     unit: 'syllables',
-    samples: ['بُو', 'بِي', 'بَيْ', 'بَنْ'],
+    // Home-card preview: [Arabic, reading], shown right to left
+    samples: [['بُو', 'boo'], ['بِي', 'bee'], ['بَيْ', 'bay'], ['بَوْ', 'baw']],
     quizTitle: 'Read the syllable',
     items: LONG_VOWEL_ITEMS,
     cards: [
@@ -490,7 +491,7 @@ export const VOWEL_LESSONS = [
     title: 'Shadda & "al-"',
     subtitle: 'doubled letters · sun & moon letters',
     unit: 'words',
-    samples: ['بّ', 'ال'],
+    samples: [['بّ', 'bb'], ['ال', 'al-']],
     quizTitle: 'Read the word',
     items: SHADDA_AL_ITEMS,
     cards: [

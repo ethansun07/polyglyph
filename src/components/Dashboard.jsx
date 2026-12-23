@@ -13,7 +13,11 @@ function VowelLessonCard({ lesson, script, progress, language, onStart }) {
     || isLevelUnlocked(progress, lesson.afterLevel + 1, language);
   const { right, total, needed, passed } = getVowelLessonResult(progress, lesson, language);
   const pct = Math.round((Math.min(right, needed) / needed) * 100);
-  const samples = lesson.samples || script.SHORT_VOWELS.map(v => script.getRowById(lesson.letterRowIds[0]).baseName + v.mark);
+  // [Arabic, reading] pairs, labelled so the preview explains itself
+  const samples = lesson.samples || script.SHORT_VOWELS.map(v => {
+    const row = script.getRowById(lesson.letterRowIds[0]);
+    return [row.baseName + v.mark, row.forms[0].romanization + v.sound];
+  });
   const unit = lesson.unit || 'syllables';
 
   return (
@@ -23,7 +27,12 @@ function VowelLessonCard({ lesson, script, progress, language, onStart }) {
           {unlocked ? lesson.title : <><Lock size={15} strokeWidth={2.25} /> {lesson.title}</>}
         </div>
         <div className="level-row-samples">
-          {samples.map(c => <span key={c} className="level-sample-char" dir={script.dir}>{c}</span>)}
+          {samples.map(([c, rom]) => (
+            <span key={c} className="lesson-sample">
+              <span className="level-sample-char" dir={script.dir}>{c}</span>
+              <span className="lesson-sample-rom">{rom}</span>
+            </span>
+          ))}
         </div>
       </div>
       <div className="level-meta">{lesson.subtitle} · {total} {unit}</div>
