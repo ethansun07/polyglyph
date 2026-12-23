@@ -39,7 +39,20 @@ partner across sessions.
   "local guest data to merge" concept anymore — this replaced an earlier
   architecture that had a serious cross-account data leak bug (see LOG.md).
 
-## In progress: Arabic as a second script
+## LAUNCHED 2026-12-22: Arabic (beta) is on main (commit 1e8f4c5)
+Pushed to main → Vercel. Arabic is labeled Beta in the script pickers;
+Egyptian/Levantine/Gulf dialects beta, Iraqi/Sudanic/Maghrebi "coming soon",
+Arabic Read "coming soon" behind its Level 6 lock.
+**Backend steps the user must do (not doable from here):**
+1. Run db/schema.sql on Neon (idempotent; it migrates char_progress to a
+   (uid, language, char_id) key and adds user_settings.highest_unlocked_levels).
+2. Immediately redeploy the backend on Render (`polyglyph-api-a74k`): the new
+   server/routes/progress.js needs the migrated schema, and the OLD server breaks
+   after the migration (its ON CONFLICT targets the old key). Do 1 and 2 back to back.
+Until both are done: Amharic progress saves normally (new frontend sends the same
+fields); Arabic progress does NOT persist to the cloud and is lost on reload.
+
+## Arabic as a second script (history and details)
 Mid-implementation, picking up across multiple sessions — see LOG.md
 (2026-09-09) for how we got here (Tigrinya investigated and shelved for lack
 of usable TTS, a brief detour considering Hindi/Devanagari that turned out to

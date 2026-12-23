@@ -1663,3 +1663,15 @@ back out.)
   the Arabic quiz; letters found count toward mastery of their joined shape.
 - Short vowels lesson now gates Level 2; romanization switched to Arabizi;
   many same-answer quiz bugs fixed (sameAnswer / pickDistinctSounds).
+
+## 2026-12-22 — Arabic launched as beta on main
+Committed everything on `arabic` (1e8f4c5), fast-forwarded main and pushed
+(Vercel deploys main). Before pushing: marked Arabic itself Beta in the script
+pickers; confirmed unfinished parts are labeled (dialects beta/soon, Arabic Read
+coming soon, Final Test locked until all phrases); smoke-tested every main screen
+in both scripts with no page errors. Since the last log entry: dialect tree with
+per-country overrides, Levantine + Gulf content, word writing + join items,
+Arabic Numbers, letter-order tweaks (hamza L3, ع غ L5, ك L4), phrase list
+curated to 88 (Amharic also 88), all Arabic audio generated without case
+endings, reload bug fix. Pending on the user's side: run db/schema.sql on Neon
+and redeploy Render, back to back (see STATE.md).

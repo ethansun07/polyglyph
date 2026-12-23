@@ -33,6 +33,7 @@ import { LEVEL_WORDS } from './data/levelWords.js';
 import { getHighestUnlockedLevel, isLevel7Mastered, isReadModeUnlocked, getLangHighestField } from './utils/progress.js';
 import { SCRIPTS, DEFAULT_LANGUAGE, getScript } from './data/scripts.js';
 import { SITE_NAME } from './config/site.js';
+import { hasChosenDialect } from './utils/dialect.js';
 import VowelLesson from './components/VowelLesson.jsx';
 import ReadPlaceholder from './components/ReadPlaceholder.jsx';
 import ArabicNumbers from './components/ArabicNumbers.jsx';
@@ -106,9 +107,15 @@ export default function App() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [dialectPromptFor, setDialectPromptFor] = useState(null);
 
   function setLanguage(lang) {
     const changed = lang !== activeLanguage;
+    // First switch to a script with dialects (Arabic) by someone who never saw
+    // the first-visit picker: ask the dialect question once, here
+    if (changed && !showLanguagePicker && (getScript(lang).PHRASE_SET?.dialects?.length || 0) > 1 && !hasChosenDialect()) {
+      setDialectPromptFor(lang);
+    }
     handleProgressUpdate({ ...progress, settings: { ...progress.settings, activeLanguage: lang } });
     setLangMenuOpen(false);
     setShowLanguagePicker(false);
@@ -451,6 +458,9 @@ export default function App() {
     <div className={`app lang-${activeLanguage}`}>
       {toast && <div className="toast">{toast}</div>}
       {showLanguagePicker && <LanguagePicker onSelect={setLanguage} />}
+      {dialectPromptFor && !showLanguagePicker && (
+        <LanguagePicker startWithDialectFor={SCRIPTS[dialectPromptFor]} onSelect={() => setDialectPromptFor(null)} />
+      )}
 
       {/* ── Header ── */}
       <header className="app-header">

@@ -13,6 +13,12 @@ export function loadDialect() {
   try { return localStorage.getItem(KEY) || 'none'; } catch { return 'none'; }
 }
 
+/** Whether the learner has ever answered the dialect question on this device
+ *  (any answer, including "Just Standard Arabic"). */
+export function hasChosenDialect() {
+  try { return localStorage.getItem(KEY) !== null; } catch { return true; }
+}
+
 export function saveDialect(dialect) {
   try { localStorage.setItem(KEY, dialect); } catch { /* storage unavailable: preference lasts for this visit only */ }
 }

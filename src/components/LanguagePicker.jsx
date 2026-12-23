@@ -9,8 +9,11 @@ import { saveDialect } from '../utils/dialect.js';
 // Scripts with dialect options (Arabic) get one more optional question, whose
 // answer adds dialect notes to letters and phrases; it can be changed in
 // Settings or on the Phrases page.
-export default function LanguagePicker({ onSelect }) {
-  const [askDialectFor, setAskDialectFor] = useState(null);
+// startWithDialectFor: skip straight to the dialect question for that script.
+// Used when someone who's past the first-visit picker (e.g. an existing Amharic
+// learner) switches to Arabic for the first time from the header.
+export default function LanguagePicker({ onSelect, startWithDialectFor = null }) {
+  const [askDialectFor, setAskDialectFor] = useState(startWithDialectFor);
   const [group, setGroup] = useState(null);   // a dialect group whose countries are showing
 
   function pickScript(s) {
