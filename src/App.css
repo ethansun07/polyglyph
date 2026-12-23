@@ -4373,3 +4373,36 @@ code {
   border-color: var(--red);
   color: var(--red);
 }
+
+/* ── Admin: script tabs, overview tiles, usage chart (2026-12-22) ── */
+.admin-script-tabs { max-width: 360px; margin-bottom: 1.2rem; }
+.admin-tab-count { margin-left: 0.4rem; font-size: 0.72rem; color: var(--text-dim); font-weight: 600; }
+.admin-h3 { display: flex; align-items: center; gap: 0.45rem; font-size: 1.05rem; margin-bottom: 0.7rem; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; margin-bottom: 0.6rem; }
+.admin-stats-small { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.admin-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.7rem 0.8rem; }
+.admin-stat-value { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.admin-stats-small .admin-stat-value { font-size: 1.2rem; }
+.admin-stat-label { font-size: 0.78rem; color: var(--text-sec); margin-top: 0.15rem; }
+.admin-stat-sub { font-size: 0.72rem; color: var(--text-dim); margin-top: 0.15rem; }
+.admin-chart { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.8rem; margin-bottom: 0.8rem; }
+.admin-chart-head { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-sec); margin-bottom: 0.6rem; }
+.admin-chart-readout { color: var(--text); }
+.admin-chart-bars { display: flex; align-items: flex-end; gap: 2px; height: 110px; border-bottom: 1px solid var(--border); }
+.admin-chart-col { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+.admin-chart-bar { width: 100%; min-height: 0; background: var(--primary-light); border-radius: 4px 4px 0 0; transition: background 0.1s; }
+.admin-chart-col.hover .admin-chart-bar { background: var(--primary); }
+.admin-chart-col.hover { background: var(--locked-bg); }
+.admin-chart-axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-dim); margin-top: 0.3rem; }
+.admin-feature-name { font-weight: 600; font-size: 0.82rem; }
+.admin-feature-sub { padding-left: 1.6rem !important; font-size: 0.78rem; color: var(--text-sec); }
+.admin-bar-cell { position: relative; min-width: 110px; white-space: nowrap; }
+.admin-bar-cell span:last-child { position: relative; }
+.admin-inline-bar { display: inline-block; height: 8px; background: var(--primary-light); border-radius: 0 4px 4px 0; margin-right: 0.4rem; vertical-align: middle; }
+.admin-top-features { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.admin-feature-chip { font-size: 0.7rem; background: var(--green-light); color: var(--text); border-radius: 999px; padding: 0.1rem 0.45rem; white-space: nowrap; }
+.admin-dim { color: var(--text-dim); font-size: 0.75em; }
+.admin-filter { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-sec); margin-bottom: 0.6rem; }
+.admin-empty { font-size: 0.85rem; color: var(--text-sec); padding: 0.6rem 0; }
+.page.admin-page { max-width: 1240px; }
+.admin-table td .admin-top-features { min-width: 190px; }

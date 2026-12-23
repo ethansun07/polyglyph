@@ -83,6 +83,24 @@ export function loadAllUsersWithProgress() {
   return apiFetch('/users/all');
 }
 
+// Feature usage (see src/utils/activity.js). The server needs a uid to count
+// against, so on first load (before the guest sign-in finishes) this waits
+// briefly for one instead of dropping the event.
+function waitForUser(ms = 15000) {
+  if (auth.currentUser) return Promise.resolve(auth.currentUser);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => { unsub(); resolve(null); }, ms);
+    const unsub = onAuthStateChanged(auth, u => {
+      if (u) { clearTimeout(timer); unsub(); resolve(u); }
+    });
+  });
+}
+export async function trackActivityInCloud(language, feature) {
+  if (!(await waitForUser())) return;
+  return apiFetch('/activity', { method: 'POST', body: JSON.stringify({ language, feature }) });
+}
+export const loadActivitySummary = () => apiFetch('/activity/summary');
+
 // ── Feedback ────────────────────────────────────────────────────────────────────
 export const submitFeedback  = (message) => apiFetch('/feedback', { method: 'POST', body: JSON.stringify({ message }) });
 export const loadAllFeedback = ()        => apiFetch('/feedback/all');

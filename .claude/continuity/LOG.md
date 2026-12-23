@@ -1675,3 +1675,12 @@ Arabic Numbers, letter-order tweaks (hamza L3, ع غ L5, ك L4), phrase list
 curated to 88 (Amharic also 88), all Arabic audio generated without case
 endings, reload bug fix. Pending on the user's side: run db/schema.sql on Neon
 and redeploy Render, back to back (see STATE.md).
+
+## 2026-12-22 — Admin split by script + feature usage tracking
+User wanted separate Amharic/Arabic admin views and much more detail on what
+people use (write, phrases, read, numbers…). Progress tables can only say "has
+ever practised X", so added an `activity` table counting page/tab opens per user,
+script and day. Admin page rebuilt with script tabs, usage overview, a daily
+active chart and a per-feature table. Bundled into the pending backend migration
+so one schema run + one Render deploy covers both. Tested routes against the
+local DB and screenshotted the page with real local data.

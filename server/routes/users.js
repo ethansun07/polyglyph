@@ -51,34 +51,45 @@ router.get('/all', async (req, res) => {
     return res.status(403).json({ error: 'Forbidden' });
   }
   try {
+    // Per-script numbers come back as JSON maps keyed by language. Phrase and
+    // number ids carry their script in the id (ar_… / ar-…); writing ids don't
+    // (they're row ids like alif_2), so those come back as a list and the
+    // admin page sorts them by script.
     const result = await pool.query(`
       SELECT
         u.uid, u.email, u.display_name, u.is_anonymous, u.created_at,
         u.country, u.city,
         COALESCE(us.streak_count, 0)      AS streak_count,
         COALESCE(us.streak_last_date, '') AS streak_last_date,
+        COALESCE(us.highest_unlocked_level, 1)       AS highest_unlocked_level,
+        COALESCE(us.highest_unlocked_levels, '{}')   AS highest_unlocked_levels,
         COALESCE((
-          SELECT COUNT(*) FROM char_progress
-          WHERE uid = u.uid AND (correct - wrong) >= 5
-        ), 0) AS mastered_chars,
+          SELECT jsonb_object_agg(language, jsonb_build_object(
+            'mastered', mastered, 'seen', seen, 'reviews', reviews, 'correct', correct, 'wrong', wrong))
+          FROM (
+            SELECT language,
+              COUNT(*) FILTER (WHERE (correct - wrong) >= 5) AS mastered,
+              COUNT(*) FILTER (WHERE seen > 0 OR correct + wrong > 0) AS seen,
+              COALESCE(SUM(correct + wrong), 0) AS reviews,
+              COALESCE(SUM(correct), 0) AS correct,
+              COALESCE(SUM(wrong), 0)   AS wrong
+            FROM char_progress WHERE uid = u.uid GROUP BY language
+          ) c
+        ), '{}') AS chars,
+        (SELECT COUNT(*) FROM phrase_progress WHERE uid = u.uid AND seen >= 1 AND phrase_id LIKE 'ar\\_%')     AS phrases_arabic,
+        (SELECT COUNT(*) FROM phrase_progress WHERE uid = u.uid AND seen >= 1 AND phrase_id NOT LIKE 'ar\\_%') AS phrases_amharic,
+        (SELECT COUNT(*) FROM number_progress WHERE uid = u.uid AND seen >= 1 AND value LIKE 'ar-%')        AS numbers_arabic,
+        (SELECT COUNT(*) FROM number_progress WHERE uid = u.uid AND seen >= 1 AND value NOT LIKE 'ar-%')    AS numbers_amharic,
+        COALESCE((SELECT array_agg(char_id) FROM writing_progress WHERE uid = u.uid AND attempts > 0), '{}') AS writing_ids,
+        (SELECT COUNT(*) FROM reading_progress WHERE uid = u.uid AND read) AS reading_read,
         COALESCE((
-          SELECT SUM(correct + wrong) FROM char_progress
-          WHERE uid = u.uid
-        ), 0) AS total_reviews,
+          SELECT jsonb_object_agg(language || '|' || feature, n)
+          FROM (SELECT language, feature, SUM(count) AS n FROM activity WHERE uid = u.uid GROUP BY language, feature) a
+        ), '{}') AS activity,
         COALESCE((
-          SELECT SUM(correct) FROM char_progress WHERE uid = u.uid
-        ), 0) AS total_correct,
-        COALESCE((
-          SELECT SUM(wrong) FROM char_progress WHERE uid = u.uid
-        ), 0) AS total_wrong,
-        COALESCE((
-          SELECT COUNT(*) FROM phrase_progress
-          WHERE uid = u.uid AND seen >= 1
-        ), 0) AS phrases_seen,
-        COALESCE((
-          SELECT COUNT(*) FROM writing_progress
-          WHERE uid = u.uid AND attempts > 0
-        ), 0) AS writing_chars,
+          SELECT jsonb_object_agg(language, to_char(last_day, 'YYYY-MM-DD'))
+          FROM (SELECT language, MAX(day) AS last_day FROM activity WHERE uid = u.uid GROUP BY language) a
+        ), '{}') AS last_active,
         (
           SELECT created_at FROM logs
           WHERE uid = u.uid

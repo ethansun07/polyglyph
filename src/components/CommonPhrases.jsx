@@ -1,3 +1,4 @@
+import { useTrackActivity } from '../utils/activity.js';
 import { useState, useEffect, useRef } from 'react';
 import {
   X, MessagesSquare, Lightbulb, Volume2, Check, Undo2, XCircle,
@@ -1215,6 +1216,7 @@ export default function CommonPhrases({ progress, initialMode = 'browse', onProg
   });
   function setDialect(d) { setDialectState(d); saveDialect(d); }
   const [mode, setMode] = useState(initialMode);
+  useTrackActivity(`phrases:${mode}`, language);
   const [showVowels, setShowVowelsState] = useState(loadShowVowels);
   function setShowVowels(v) {
     setShowVowelsState(v);

@@ -52,6 +52,23 @@ Arabic Read "coming soon" behind its Level 6 lock.
 Until both are done: Amharic progress saves normally (new frontend sends the same
 fields); Arabic progress does NOT persist to the cloud and is lost on reload.
 
+## Admin page split by script + feature usage tracking (2026-12-22, not yet pushed at time of writing)
+- New `activity` table (uid, language, feature, day, count) in db/schema.sql; part of
+  the same migration run. POST /api/activity counts one open; GET /api/activity/summary
+  (admin only, excludes the admin's own account) gives per-feature users 7d/30d/all,
+  opens, daily active users, active today/7d/30d.
+- Client: src/utils/activity.js `useTrackActivity(feature, language)` (5s dedupe,
+  waits for the guest sign-in). Fired from App.jsx (page, plus 'wordread' for drills)
+  and from tabs: phrases:<mode>, write:<mode>, numbers:<tab>, read:<tab>.
+- /api/users/all now returns per-script data: `chars` JSON keyed by language,
+  phrases_/numbers_ amharic|arabic (by id prefix ar_ / ar-), writing_ids (classified
+  client-side: Arabic row id prefix or aw_), reading_read, activity, last_active,
+  highest_unlocked_level(s).
+- AdminDashboard: Amharic | Arabic tabs, overview tiles, daily-active bar chart,
+  feature table (tabs nested under pages), user/guest tables with Most used chips.
+- Usage data only exists from the deploy onward. Requires the migrated schema
+  (the /all query reads char_progress.language and the activity table).
+
 ## Arabic as a second script (history and details)
 Mid-implementation, picking up across multiple sessions — see LOG.md
 (2026-09-09) for how we got here (Tigrinya investigated and shelved for lack

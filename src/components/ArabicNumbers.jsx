@@ -1,3 +1,4 @@
+import { useTrackActivity } from '../utils/activity.js';
 import { useState, useEffect, useRef } from 'react';
 import { Star, Check, CheckCircle2, XCircle } from 'lucide-react';
 import { ARABIC_DIGITS, ARABIC_TENS, ARABIC_BIG, toArabicDigits, digitKey } from '../data/arabicNumbers.js';
@@ -214,6 +215,7 @@ function ArabicNumberQuiz({ progress, onProgressUpdate }) {
 
 export default function ArabicNumbers({ settings }) {
   const [tab, setTab] = useState('learn');
+  useTrackActivity(`numbers:${tab}`, 'arabic');
   const [numberProgress, setNumberProgress] = useState(() => loadNumberProgress());
   const prevUid = useRef(null);
 

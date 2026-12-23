@@ -37,6 +37,7 @@ import { hasChosenDialect } from './utils/dialect.js';
 import VowelLesson from './components/VowelLesson.jsx';
 import ReadPlaceholder from './components/ReadPlaceholder.jsx';
 import ArabicNumbers from './components/ArabicNumbers.jsx';
+import { useTrackActivity } from './utils/activity.js';
 
 // Levels 1-6 finish their word drill when the next level unlocks. Level 7 has
 // no level 8 to unlock, so it's eligible once level 7 mastery itself is hit —
@@ -83,6 +84,11 @@ export default function App() {
   const [vowelLessonId, setVowelLessonId]       = useState(null);
   const [writeInitialMode, setWriteInitialMode] = useState(null);
   const [phrasesInitialMode, setPhrasesInitialMode] = useState(null);
+  // Feature usage for the admin page: each page opened, plus Read Practice
+  // drills (which open over the dashboard). Sub-tabs are counted inside
+  // their own components.
+  useTrackActivity(page === 'admin' ? null : page, activeLanguage);
+  useTrackActivity(wordDrillLevel && page === 'dashboard' ? 'wordread' : null, wordDrillLanguage);
   // Per-language "highest level last render" tracking, so leveling up in
   // Arabic can trigger its own word-drill popup independently of Amharic's —
   // lazily populated per language on first use rather than eagerly computing

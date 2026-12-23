@@ -218,3 +218,18 @@ CREATE TABLE IF NOT EXISTS logs (
   detail     JSONB,
   created_at TIMESTAMPTZ DEFAULT now()
 );
+
+-- Feature usage for the admin page (added 2026-12-22). One row per user,
+-- script, feature and day; `count` is how many times it was opened that day.
+-- feature is a page ('phrases', 'write', 'numbers', …) or a page:sub-mode
+-- ('phrases:flashcard', 'write:quiz'). Only collected from this date on;
+-- older usage can only be inferred from the progress tables.
+CREATE TABLE IF NOT EXISTS activity (
+  uid      TEXT REFERENCES users(uid) ON DELETE CASCADE,
+  language TEXT NOT NULL,
+  feature  TEXT NOT NULL,
+  day      DATE NOT NULL DEFAULT CURRENT_DATE,
+  count    INT  NOT NULL DEFAULT 1,
+  PRIMARY KEY (uid, language, feature, day)
+);
+CREATE INDEX IF NOT EXISTS activity_day_idx ON activity (day);

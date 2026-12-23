@@ -1,3 +1,4 @@
+import { useTrackActivity } from '../utils/activity.js';
 import { useState, useEffect, useRef } from 'react';
 import {
   X, Undo2, Trash2, Star, Volume2, Grid3x3, Check, XCircle, CheckCircle2,
@@ -685,6 +686,7 @@ export default function WritingPractice({ progress, initialMode = 'copy', langua
   const hasWords = !!script.splitWord && !!script.LEVEL_WORDS;
   const modes = MODES;
   const [mode, setMode] = useState(initialMode);
+  useTrackActivity(`write:${mode}`, language);
   const [wordRound, setWordRound] = useState(0); // bumps to restart a Words session
   const [selectedLevels, setSelectedLevels]   = useState(() => new Set());
   const [writingProgress, setWritingProgress] = useState(() => loadWritingProgress());

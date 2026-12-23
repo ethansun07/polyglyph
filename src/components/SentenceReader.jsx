@@ -1,3 +1,4 @@
+import { useTrackActivity } from '../utils/activity.js';
 import { useState, useRef, useEffect } from 'react';
 import { ScrollText, Check, Lock, MessagesSquare, Volume2, Bookmark, Sparkles } from 'lucide-react';
 import { SENTENCES, DIALOGUES, CONNECTOR_NOTE } from '../data/readingSentences.js';
@@ -325,6 +326,7 @@ function LockedScreen({ progress }) {
 export default function SentenceReader({ progress }) {
   const [tab, setTab] = useState('sentences');
   const [passagesSubTab, setPassagesSubTab] = useState('stories');
+  useTrackActivity(tab === 'passages' ? `read:${passagesSubTab}` : `read:${tab}`, 'amharic');
   const [readingProgress, setReadingProgress] = useState(() => loadReadingProgress());
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [generated, setGenerated]     = useState(null);

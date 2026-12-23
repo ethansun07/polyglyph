@@ -1,3 +1,4 @@
+import { useTrackActivity } from '../utils/activity.js';
 import { useState, useEffect, useRef } from 'react';
 import { Star, Check, Volume2, CheckCircle2, XCircle, Grid3x3 } from 'lucide-react';
 import {
@@ -524,6 +525,7 @@ function CombosQuiz({ settings }) {
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function EthiopicNumbers({ settings }) {
   const [tab, setTab] = useState('learn');
+  useTrackActivity(`numbers:${tab}`, 'amharic');
   const [numberProgress, setNumberProgress] = useState(() => loadNumberProgress());
   const prevUid = useRef(null);
 
