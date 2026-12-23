@@ -114,15 +114,77 @@ because reading any vowelled word/phrase depends on them. Order:
   letters can be colored/underlined. `splitWord()` in arabic.js derives the
   letters + joins (a letter joins forward only if it has an initial form).
   Words: `BREAK_APART_WORDS[1]` (باب ثابت ثبت تاب بات بث, needs user review),
-  Levels 2-3 reuse `ARABIC_LEVEL_WORDS` with harakat stripped; Levels 4-7
-  have no words yet so the step is skipped there.
+  other levels reuse `ARABIC_LEVEL_WORDS` with harakat stripped (every level
+  has words now).
   **Also in the Arabic Quiz tab:** ~1 in 4 questions is a Break-it-apart word
   (`WORD_QUESTION_SHARE` in QuizMode.jsx) from the quizzed levels that have
   words; it counts as one of the 20 questions. **Counts toward mastery** (in
   both lesson and quiz): each letter found records an answer for its exact
   joined shape (`splitWord` part.charId, e.g. tha_2), correct only if found on
-  the first tap. Those per-letter log entries are `letterOnly` (excluded from
+  the first tap. Word questions follow the quiz mode (2026-12-18): Forward =
+  see the joined word, tap its letters; Audio = hear it (`BreakApartWord
+  listen`), tap the letters heard, word revealed at the end. Listening uses
+  only the vowelled LEVEL_WORDS (`getListenWords`), never the unvowelled
+  Break-apart list. Those per-letter log entries are `letterOnly` (excluded from
   the score, included in the summary's mastery lists); the word entry is `isWord`.
+- **Phrase audio (2026-12-21):** all 88 Arabic phrases + the 2 new Amharic ones
+  (beqa, iwnet) recorded with Google TTS (ar-XA / am-ET) via
+  generate-missing-audio.js, key from server/.env. The 12 old Arabic recordings
+  (pre-rewrite wording, case endings) were deleted and regenerated; Arabic text
+  went through pausalForm (no case endings). Then all 96 Arabic words (the 16
+  old ones re-recorded without case endings) and the ة ى letter sounds:
+  find-missing-audio.js now reports 0 missing for both scripts.
+- **Final Test is a capstone (2026-12-21), both scripts:** locked until every
+  phrase is unlocked (`testUnlocked = pool.length === ps.phrases.length`, i.e.
+  Level 7), then 30 questions sampled from all phrases; passing shows a
+  "Phrase course complete!" box. It unlocks nothing (Read has its own level
+  gate). Why: available-from-the-start it covered only the few unlocked phrases,
+  so it was easy to pass early and "Final" was a misnomer; gating Read on that
+  would have been a loophole. Affects the live Amharic site once merged.
+- **Read tab lock per script (2026-12-18):** `READ_MIN_LEVEL` in scripts.js
+  (Amharic 6, Arabic 6: briefly 7 while ع was in Level 7; with ع in Level 5
+  every common letter is in by Level 6); `isReadModeUnlocked(progress, language)`. Arabic has no reading
+  content (`hasReadContent: false`), so its Read tab shows ReadPlaceholder.jsx:
+  locked below Level 7, "coming soon" after, instead of Amharic passages.
+  **Numbers tab per script (2026-12-18):** Arabic gets ArabicNumbers.jsx (data
+  in arabicNumbers.js): Learn = digits ٠–٩ with MSA words + audio, tens, 100,
+  1000, and notes that numbers run left to right and the Maghreb uses 0-9;
+  Quiz = 20 read-the-number questions both directions, wrong answers include
+  reversed digits and look-alikes (٤/٦, ٧/٨, ٢/٣). Digit mastery keys `ar-0`..`ar-9`
+  in number progress (no clash with Ethiopic keys). Nav icon ١ in Arabic.
+  Gotcha: a space-separated list of Arabic digits displays reversed (bidi rule
+  N1 treats the spaces as RTL), so the digit list is rendered as separate spans.
+- **Right-to-left cues (2026-12-18):** the Arabic Level 1 intro opens with a
+  "Right to left" card (`FORMS_INTRO.directionCard`: باب with letters numbered
+  1-2-3 from the right), so the intro is 4 cards. Writing: the word quiz says
+  "Write this word right to left", Copy notes it, and the canvas shows a faint
+  "← start here" at the right edge (`DrawingCanvas rtl`).
+- **Arabic word writing (2026-12-18):** Write mode has the same tabs for both
+  scripts, Copy / Quiz / Progress. For Arabic, Copy = single letters (learn a
+  shape) and Quiz = writing whole joined words; there's no single-letter quiz
+  for Arabic. `WordWritingMode` in
+  WritingPractice.jsx: write a whole joined word from meaning + romanization
+  + audio on a wide canvas (`DrawingCanvas wide`), optional "Show the letters"
+  hint (splitWord), reveal, self-grade (wrong/almost/correct). 8 words per
+  session from `LEVEL_WORDS` of unlocked levels; results stored in writing
+  progress under word ids (aw_...), no server change (writing_progress is keyed
+  by arbitrary TEXT ids). Amharic Write unchanged (Copy/Quiz/Progress).
+  Words and letters are linked: Correct on a word also credits each shape in
+  it (splitWord charIds, e.g. ba_2 ya_3 ta_4); after Almost/Wrong the learner
+  taps "which letters were off" (those → wrong, rest → correct; Skip → none).
+  Sessions order words by `wordNeed` (word weight + weakest shape's weight).
+  The Letters tab shows "Used in:" up to 3 words containing that exact shape.
+  **Quiz mix (2026-12-18, final):** `buildWritingSession` in
+  src/utils/writingSession.js: 8 items = 4 real words (recall/spelling, weakest
+  first; fewer if a level lacks words) + 4 generated "Join these letters"
+  items, alternating. Each join is a made-up string (`makeJoinItem`) built so
+  one target shape lands in its position per the joining rules (isolated =
+  after a non-connector, or a non-connector at the start); targets = unmastered
+  first, then shapes no real word contains, then weakest. Prompt shows the
+  separate letters (one right answer, unlike prompting a made-up word by
+  sound). Every shape in either kind gets credit; all 104 core shapes are
+  generatable at their own level. Replaced the earlier single-shape questions
+  (isolated forms are now practised in context, not alone).
 - **Collapsible forms box removed from Lesson mode (2026-12-18)** — the
   Level 1 intro replaced it. Lessons at Level 2+ show a small link (e.g.
   "How Fidel works") that reopens the intro on top of the letter cards;
@@ -145,7 +207,15 @@ because reading any vowelled word/phrase depends on them. Order:
 is now script-generic: it reads `getScript(language).PHRASE_SET` (defined in
 scripts.js: phrases with `text` + `requiredLevel`, categories, `variants`,
 `normalize`, `scoreKey`, `testPassed`, vowel toggle). `ArabicFlashcards.jsx`
-was deleted. Arabic: 49 phrases in `arabicPhrases.js` (NEEDS USER REVIEW),
+was deleted. Arabic: 88 phrases in `arabicPhrases.js` (Amharic also 88 now: በቃ and እውነት
+added 2026-12-18 for parity, tagged by their last letter's level, 2 and 4) (NEEDS USER REVIEW). User trimmed it
+to ~Amharic's size, then added everyday words shared across dialects (تَفَضَّل
+خَلَاص وَاللَّه يَعْنِي طَيِّب) and celebration/condolence phrases. Covers every
+general Amharic phrase (Ethiopia-specific ones skipped). 16 place names (user:
+"a few more than Amharic's 11"): Egypt, Cairo, Lebanon, Beirut, Syria, Damascus,
+Jordan, Palestine, Saudi Arabia, Dubai, Mecca, Iraq, Sudan, Morocco, Algeria,
+Tunisia. User removed
+left/right, delicious, maybe, excuse me, okay; let's go is يَلَّا, not هَيَّا بِنَا.
 all 4 modes. `requiredLevel` is computed from the letters
 (`getTextLevel` in arabic.js; ة/ى count as ت+ه / ي+ا until taught). Arabic
 high scores live in the same JSON maps under `arabic:` keys (no schema
@@ -153,10 +223,55 @@ change); Arabic "passed" is derived from those (≥85%), the
 `phrase_test_passed` column stays Amharic's. Type mode ignores harakat and
 accepts ا for أ إ آ; has an Arabic (101) keyboard guide. Vowel toggle is a
 per-device localStorage pref (`phrases_show_vowels`).
-Phrase unlocks after the 2026-12-18 level reorder: 0/3/3/10/20/31/49 by
-Level 1..7 (was 0/0/1/1/1/9/49). Most remaining Level-7 phrases are waiting on ع.
-Word-drill words (`arabicLevelWords.js`) are also level-computed now, a flat
-list grouped by `getTextLevel`.
+**Dialects (2026-12-18), final shape:** phrases are always MSA. A per-device
+"Your dialect" choice (`src/utils/dialect.js`, on the Phrases page and in
+Settings when Arabic is active) adds a written "In Egyptian: إِزَّيَّك (izzayyak)"
+line under phrases that dialect says differently (`dialects` field in
+arabicPhrases.js). No dialect audio, not quizzed. Tried first: full per-dialect
+phrase sets with generated audio (edge-tts / Microsoft voices); dropped because
+the voices were "a little off" (e.g. ج not said as Egyptian g) and nobody on
+hand is fully native to verify. Egyptian text exists (31 phrases, first-pass
+checked by the user, who says their Egyptian isn't perfect); Levantine/Gulf/
+Maghrebi not written; every dialect needs a native reviewer. Stiff MSA phrases
+are `formal` (badge + dialect equivalents by region in their notes).
+The dialect is asked once right after picking Arabic in the first-run
+LanguagePicker (with Skip), and also drives `dialectNotes` on letter rows
+(arabic.js): Egyptian notes on ج ق ث ذ ظ show on Lesson/Learn letter cards.
+**Dialect tree (2026-12-21):** PHRASE_SET.dialects is now groups with
+countries: Levantine (lb sy ps jo), Gulf (sa ae kw qa bh om ye), Sudanic (sd td),
+Maghrebi (ma dz tn ly mr); Egyptian (egy) and Iraqi (iraq) are single. The saved
+choice is always a country/single id. Content can be keyed by group id and is
+inherited by its countries, with country ids only for differences
+(`dialectEntry` in src/utils/dialect.js; used by phrase lines, Type answers and
+letter notes). Shared DialectPicker.jsx (Settings + Phrases: group pill opens a
+"Which country?" row); first-run picker has a country step with Back.
+**Levantine + Gulf written (2026-12-21, BETA):** `MORE_DIALECTS` in
+arabicPhrases.js (merged into each phrase's `dialects`): group-level `lev` (39
+phrases) and `gulf` (35), with country overrides (ps/jo: hassa, ba'dar; sa: kayf
+Haalak, wish ismak, wish, abgha, tabgha, marra zayn). Letter notes: lev on ق ج ث
+ذ ظ, gulf on ق ج ك. `beta: true` on egy/lev/gulf (countries inherit) → "beta" tag
+in pickers until a native speaker of each reviews. Iraqi/Sudanic/Maghrebi still
+"coming soon" (need reviewers; Maghrebi countries differ a lot).
+Older note: dialect options (each with flags + full country list): Egyptian, Levantine,
+Gulf (incl. Bahrain, Oman, Yemen), Iraqi, Sudanic (Sudan + Chad), Maghrebi (incl. Libya,
+Mauritania), plus "Just Standard Arabic" / "My dialect isn't listed" (both
+= no notes). Iraqi and Sudanese are separate because folding them in would
+give wrong letter notes. All are offered (with flags); ones without notes yet are
+labeled "notes coming soon" / "soon" (`ready` flag in PHRASE_SET.dialects).
+**Fixed 2026-12-18:** the chosen script was forgotten on reload, because the
+cloud load replaced local settings wholesale and the server only stores the
+audio settings. App.jsx now merges local settings under cloud ones. Settings
+still don't sync across devices (would need a server-side settings column).
+Extra letters (پ ڤ چ گ ڨ) deliberately NOT taught: regional (Morocco, Iraq,
+Gulf), rare in Egypt/MSA.
+Phrase unlocks (new per level, 99 phrases, final 2026-12-18 order):
+0/4/11/21/29/20/14. Before the hamza/ع adjustment it was 0/7/4/16/17/27/53:
+hamza letters alone held back 24 phrases and ع 15.
+Word-drill words (`arabicLevelWords.js`) are also level-computed, a flat list
+grouped by `getTextLevel`: 15/20/20/10/11/10/10 by level (96 total; Levels
+1-3 raised so a 10-word drill is a random sample, not the whole list), each
+using its level's new letters. These feed the word drill, Break it apart
+(fallback), and the Arabic writing quiz. NEEDS USER REVIEW.
 Original decisions:
 - MSA only, no dialect.
 - Fully vowelled by default, with a "Show short vowels" toggle that strips
@@ -174,8 +289,11 @@ Original decisions:
 - `src/data/arabic.js` (new): 28 base letters with positional forms
   (Isolated/Initial/Medial/Final, 2 forms for the 6 non-connectors ا د ذ ر ز
   و), grouped into 7 `LEVELS`. **Level order changed 2026-12-18** to the Alif
-  Baa textbook's sequence with common letters moved up: 1 ا ب ت ث ن · 2 و ي ل م ه ة
-  · 3 ج ح خ · 4 د ذ ر ز · 5 س ش ص ض · 6 ف ق ك ى · 7 ط ظ ع غ (+hamza seats).
+  Baa textbook's sequence with common letters moved up, then adjusted the same
+  day to spread phrases out: 1 ا ب ت ث ن · 2 و ي ل م ه ة · 3 ج ح خ ء أ إ آ ·
+  4 د ذ ر ز ك · 5 س ش ع غ · 6 ف ق ى · 7 ط ظ ص ض (+ ؤ ئ optional; ك moved
+  from 6 to 4 because 13 phrases waited only on it). The common
+  hamza letters are core (not extended) since 2026-12-18; only ؤ ئ are extended.
   Rationale + Alif Baa mapping in the LEVELS comment in arabic.js. **ة (taMarbuta)
   and ى (alifMaqsura) added as real rows** (2 forms each, `wordFinalOnly`,
   romanized a / aa, tagged "End of a word only" instead of non-connector).

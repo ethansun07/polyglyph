@@ -175,11 +175,11 @@ export function getUnlockedLevels(progress, language = DEFAULT_LANGUAGE) {
 // 231 core characters) is mastered, vs. only ~49% at Level 5.
 const READ_MODE_MIN_LEVEL = 6;
 
-// Hardcodes 'amharic' rather than relying on DEFAULT_LANGUAGE's current
-// value — Read mode's content (phrases/passages) is genuinely Amharic-only,
-// not "whichever script happens to be the fallback."
-export function isReadModeUnlocked(progress) {
-  return getHighestUnlockedLevel(progress, 'amharic') >= READ_MODE_MIN_LEVEL;
+// Per script: each script sets its own READ_MIN_LEVEL in scripts.js (Amharic
+// 6, Arabic 7). Defaults to Amharic so existing callers are unchanged.
+export function isReadModeUnlocked(progress, language = 'amharic') {
+  const min = getScript(language).READ_MIN_LEVEL ?? READ_MODE_MIN_LEVEL;
+  return getHighestUnlockedLevel(progress, language) >= min;
 }
 
 // ─── Stats helpers ────────────────────────────────────────────────────────────

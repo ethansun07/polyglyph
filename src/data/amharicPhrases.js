@@ -942,6 +942,24 @@ export const PHRASES = [
     note:            'From the verb root ወደደ (wädädä, to like/love), the same root behind ፍቅር (fəqr). Place any noun before it: እንጀራ እወዳለሁ (ənjära əwädalähu, I like injera), ኢትዮጵያን እወዳለሁ (ityopyan əwädalähu, I like Ethiopia). A simple way to express enthusiasm that Ethiopians warmly receive, especially about food or culture.',
     travelEssential: true,
   },
+  {
+    id:              'beqa',
+    amharic:         'በቃ',
+    transliteration: 'bäqa',
+    meaning:         "enough / that's it",
+    category:        'basics',
+    requiredLevel:   2,
+    note:            'Used constantly, and the meaning depends on tone: "that\'s enough!", "that\'s it, done", or "okay, it\'s settled". Shopkeepers and drivers hear it all day: በቃ (bäqa) when you have enough, or to end a haggle.',
+  },
+  {
+    id:              'iwnet',
+    amharic:         'እውነት',
+    transliteration: 'əwnät',
+    meaning:         'really? / true',
+    category:        'basics',
+    requiredLevel:   4,
+    note:            'Literally "truth". As a question, እውነት? (əwnät?) means "really?", the natural reaction to surprising news. Said flatly it agrees: "true". እውነትህን ነው? (əwnätəhən näw?) is the fuller "are you serious?" (to a man).',
+  },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

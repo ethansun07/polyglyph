@@ -21,7 +21,7 @@ const { SENTENCES, DIALOGUES } = await import('../src/data/readingSentences.js')
 const { STORIES } = await import('../src/data/stories.js');
 const { LEVEL_WORDS } = await import('../src/data/levelWords.js');
 const { FIDEL_ROWS } = await import('../src/data/fidel.js');
-const { ARABIC_ROWS, getAudioText } = await import('../src/data/arabic.js');
+const { ARABIC_ROWS, getAudioText, pausalForm } = await import('../src/data/arabic.js');
 const { ARABIC_LEVEL_WORDS } = await import('../src/data/arabicLevelWords.js');
 const { ARABIC_PHRASES } = await import('../src/data/arabicPhrases.js');
 
@@ -76,13 +76,14 @@ for (const level of Object.keys(LEVEL_WORDS)) {
 // ── Arabic level words (Read Practice starter batch) ───────────────────────
 for (const level of Object.keys(ARABIC_LEVEL_WORDS)) {
   for (const w of ARABIC_LEVEL_WORDS[level]) {
-    check(`words/${w.id}.mp3`, w.text, { kind: 'word', id: w.id, level, language: 'arabic' });
+    // pausalForm: recorded without a case ending, matching how it's written
+    check(`words/${w.id}.mp3`, pausalForm(w.text), { kind: 'word', id: w.id, level, language: 'arabic' });
   }
 }
 
 // ── Arabic phrases (Flashcards starter batch) ──────────────────────────────
 for (const p of ARABIC_PHRASES) {
-  check(`phrases/${p.id}.mp3`, p.arabic, { kind: 'phrase', id: p.id, language: 'arabic' });
+  check(`phrases/${p.id}.mp3`, pausalForm(p.arabic), { kind: 'phrase', id: p.id, language: 'arabic' });
 }
 
 // ── Fidel characters ───────────────────────────────────────────────────────

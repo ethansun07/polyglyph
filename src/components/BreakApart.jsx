@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { CheckCircle2, Volume2 } from 'lucide-react';
+import { playWordAudio } from '../utils/audio.js';
 import { shuffle } from '../utils/quiz.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 
@@ -28,6 +29,15 @@ export function getBreakApartWords(script, level) {
     .filter(w => w.parts && w.parts.length >= 2);
 }
 
+/** Words for the listening version (Audio quiz mode): only the fully vowelled
+ *  level word lists, never the unvowelled Break-apart list, since a voice needs
+ *  the vowels to say a word right (and those words have recordings). */
+export function getListenWords(script, level) {
+  return (script.LEVEL_WORDS?.[level] || [])
+    .map(w => ({ ...w, level, parts: script.splitWord?.(w.text) }))
+    .filter(w => w.parts && w.parts.length >= 2);
+}
+
 function buildTiles(script, level, word) {
   const known = script.LEVELS.filter(l => l.level <= level)
     .flatMap(l => l.rowIds)
@@ -43,7 +53,13 @@ function buildTiles(script, level, word) {
  * (firstTry = no wrong tap on that letter), then onDone(missedAny) once the
  * whole word is found. Remount with a new `key` for the next word.
  */
-export function BreakApartWord({ script, word, onLetter, onDone }) {
+/**
+ * listen: the Audio-mode version. The word is played instead of shown, and the
+ * learner taps the letters they hear, in order (spelling from sound, the
+ * listening counterpart of reading it apart). The written word appears only
+ * once it's complete. `settings` carries audioEnabled for playback.
+ */
+export function BreakApartWord({ script, word, onLetter, onDone, listen = false, settings }) {
   const [tiles]               = useState(() => buildTiles(script, word.level, word));
   const [pos, setPos]         = useState(0);
   const [wrongTile, setWrong] = useState(null);
@@ -51,6 +67,10 @@ export function BreakApartWord({ script, word, onLetter, onDone }) {
   const missedAny  = useRef(false);
 
   const done = pos >= word.parts.length;
+  const play = () => playWordAudio(word, settings ?? { audioEnabled: true });
+
+  // Listening version: play the word as soon as the question appears
+  useEffect(() => { if (listen) play(); }, []); // eslint-disable-line
 
   function tap(row) {
     if (done) return;
@@ -73,14 +93,24 @@ export function BreakApartWord({ script, word, onLetter, onDone }) {
   return (
     <>
       <div className={`quiz-card ba-card ${done ? (missedAny.current ? 'quiz-wrong' : 'quiz-correct') : ''}`}>
-        <p className="quiz-prompt">Tap its letters in order, starting on the right.</p>
-        <div className="ba-word" dir="rtl">
-          {word.parts.map((p, i) => (
-            <span key={i} className={i < pos ? 'ba-found' : i === pos && !done ? 'ba-next' : ''}>
-              {(p.joinsPrev ? ZWJ : '') + p.letter + (p.joinsNext ? ZWJ : '')}
-            </span>
-          ))}
-        </div>
+        {listen ? (
+          <>
+            <p className="quiz-prompt">Listen, then tap the letters you hear, in order (right to left).</p>
+            <button className="audio-step-play" onClick={play}><Volume2 size={16} strokeWidth={2.25} /> Play again</button>
+            {done && <div className="ba-word" dir="rtl">{word.text}</div>}
+          </>
+        ) : (
+          <>
+            <p className="quiz-prompt">Tap its letters in order, starting on the right.</p>
+            <div className="ba-word" dir="rtl">
+              {word.parts.map((p, i) => (
+                <span key={i} className={i < pos ? 'ba-found' : i === pos && !done ? 'ba-next' : ''}>
+                  {(p.joinsPrev ? ZWJ : '') + p.letter + (p.joinsNext ? ZWJ : '')}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
 
         <div className="ba-slots" dir="rtl">
           {word.parts.map((p, i) => (
@@ -92,7 +122,7 @@ export function BreakApartWord({ script, word, onLetter, onDone }) {
 
         {done && (
           <div className="ba-meaning">
-            <CheckCircle2 size={16} strokeWidth={2.25} /> "{word.meaning}"
+            <CheckCircle2 size={16} strokeWidth={2.25} /> {listen && word.correct ? <><b>{word.correct}</b> · </> : null}"{word.meaning}"
           </div>
         )}
       </div>

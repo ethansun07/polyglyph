@@ -12,7 +12,7 @@ import { playCharAudio } from '../utils/audio.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 import SessionSummary, { SESSION_SIZE } from './SessionSummary.jsx';
-import { BreakApartWord, getBreakApartWords } from './BreakApart.jsx';
+import { BreakApartWord, getBreakApartWords, getListenWords } from './BreakApart.jsx';
 import ChartModal from './ChartModal.jsx';
 
 const QUIZ_MODES = [
@@ -45,12 +45,17 @@ function activeLevelNums(selectedLevels, unlockedLevels) {
   return selectedLevels.size === 0 ? unlockedNums : [...selectedLevels].filter(l => unlockedNums.includes(l));
 }
 
-function buildQuestion(pool, questionPool, progress, modes, words = [], lastWordId = null) {
+// words: { read, listen } lists. A word question follows the quiz mode: in
+// Forward (reading) you see the joined word and tap its letters; in Audio
+// (listening) you hear it and tap the letters you hear. With both modes on,
+// each word question picks one, like the letter questions do.
+function buildQuestion(pool, questionPool, progress, modes, words = { read: [], listen: [] }, lastWordId = null) {
   if (pool.length < 4) return null;
-  const wordPool = words.filter(w => w.id !== lastWordId);
+  const listen = words.listen.length > 0 && pickMode(modes) === 'audio';
+  const wordPool = (listen ? words.listen : words.read).filter(w => w.id !== lastWordId);
   if (wordPool.length > 0 && Math.random() < WORD_QUESTION_SHARE) {
     // nonce: stable React key for this one question, even if the same word comes up again later
-    return { type: 'words', word: wordPool[Math.floor(Math.random() * wordPool.length)], nonce: Math.random() };
+    return { type: 'words', listen, word: wordPool[Math.floor(Math.random() * wordPool.length)], nonce: Math.random() };
   }
   const mode = pickMode(modes);
   if (mode === 'forward') {
@@ -99,9 +104,14 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
   const includeExtended = progress?.settings?.extendedChars || false;
   const pool = buildPool(selectedLevels, sessionUnlockedRef.current, includeExtended, script);
   // Words for whichever levels are being quizzed (empty for Amharic)
-  const wordsFor = levels => (script.splitWord
-    ? activeLevelNums(levels, sessionUnlockedRef.current).flatMap(l => getBreakApartWords(script, l))
-    : []);
+  const wordsFor = levels => {
+    if (!script.splitWord) return { read: [], listen: [] };
+    const lv = activeLevelNums(levels, sessionUnlockedRef.current);
+    return {
+      read: lv.flatMap(l => getBreakApartWords(script, l)),
+      listen: lv.flatMap(l => getListenWords(script, l)),
+    };
+  };
   const [q, setQ] = useState(() => buildQuestion(pool, pool, progress, new Set(['forward']), wordsFor(selectedLevels)));
   const [wordResult, setWordResult] = useState(null); // null until the word is finished, then { missed }
   const progressRef = useRef(progress);
@@ -359,7 +369,7 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
 
       {/* Words (Arabic): break a joined word into its letters */}
       {currentType === 'words' && (
-        <BreakApartWord key={q.nonce} script={script} word={q.word} onLetter={handleWordLetter} onDone={handleWordDone} />
+        <BreakApartWord key={q.nonce} script={script} word={q.word} listen={q.listen} settings={progress.settings} onLetter={handleWordLetter} onDone={handleWordDone} />
       )}
 
       {/* Audio: hear sound → pick fidel */}
@@ -371,7 +381,7 @@ export default function QuizMode({ progress, onProgressUpdate, initialLevel, onD
               <Volume2 size={16} strokeWidth={2.25} /> Play again
             </button>
             {answered && (
-              <div className="audio-step-reveal">{q.char.char} = {q.char.romanization}</div>
+              <div className="audio-step-reveal"><bdi dir={script.dir}>{q.char.char}</bdi> = {q.char.romanization}</div>
             )}
           </div>
           <div className="choice-grid choice-grid-fidel">

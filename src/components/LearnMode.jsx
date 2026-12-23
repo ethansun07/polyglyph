@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Info, Target, Star, Volume2 } from 'lucide-react';
 import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
+import { loadDialect, dialectEntry } from '../utils/dialect.js';
 import { isLevelUnlocked, getCharState, isCharMastered, getTotalStats } from '../utils/progress.js';
 import { playCharAudio } from '../utils/audio.js';
 import { useSwipe } from '../utils/useSwipe.js';
@@ -8,6 +9,7 @@ import RowDrill from './RowDrill.jsx';
 
 export default function LearnMode({ progress, onProgressUpdate, initialLevel, language = DEFAULT_LANGUAGE }) {
   const script = getScript(language);
+  const dialect = loadDialect();
   const unlockedLevels = script.LEVELS.filter(l => isLevelUnlocked(progress, l.level, language));
   const defaultLevel = initialLevel || unlockedLevels[unlockedLevels.length - 1]?.level || 1;
 
@@ -128,7 +130,10 @@ export default function LearnMode({ progress, onProgressUpdate, initialLevel, la
       )}
 
       {/* Note for the row */}
-{currentRow?.wordFinalOnly && (
+{dialectEntry(currentRow?.dialectNotes, script.PHRASE_SET?.dialects, dialect) && (
+        <div className="letter-dialect-note">{dialectEntry(currentRow.dialectNotes, script.PHRASE_SET.dialects, dialect)}</div>
+      )}
+      {currentRow?.wordFinalOnly && (
         <div className="nonconnector-tag">
           <b>End of a word only</b> · this letter only ever appears as the last letter of a word
         </div>

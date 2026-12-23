@@ -1,0 +1,43 @@
+// "Your dialect" (Arabic): a per-device preference, read by the Phrases page
+// and Settings. Phrases are always taught in Modern Standard Arabic; choosing
+// a dialect only adds written notes: an "In Egyptian: …" line under phrases
+// the dialect says differently, and a note on letter cards it pronounces
+// differently (ج as "g", etc.). No audio, never quizzed. Asked once right after
+// picking Arabic (LanguagePicker), changeable in Settings and on Phrases. Decided 2026-12-18 after
+// trying full dialect phrase sets with generated audio, which were too hard to
+// get right and to verify.
+
+const KEY = 'phrases_dialect';
+
+export function loadDialect() {
+  try { return localStorage.getItem(KEY) || 'none'; } catch { return 'none'; }
+}
+
+export function saveDialect(dialect) {
+  try { localStorage.setItem(KEY, dialect); } catch { /* storage unavailable: preference lasts for this visit only */ }
+}
+
+/** Find a dialect node (group or country) by id in a PHRASE_SET.dialects tree. */
+export function findDialect(tree, id) {
+  for (const n of tree || []) {
+    if (n.id === id) return n;
+    const c = n.children?.find(x => x.id === id);
+    if (c) return c;
+  }
+  return null;
+}
+
+/** Every id a learner can actually choose: single-country nodes and countries
+ *  inside groups (a group itself isn't a choice, its countries are). */
+export function selectableIds(tree) {
+  return (tree || []).flatMap(n => (n.children ? n.children.map(c => c.id) : [n.id]));
+}
+
+/** A dialect's version of something keyed by dialect id (a phrase's `dialects`,
+ *  a letter's `dialectNotes`): the country's own entry, else its group's. */
+export function dialectEntry(map, tree, id) {
+  if (!map || !id || id === 'none') return undefined;
+  if (map[id] !== undefined) return map[id];
+  const parent = findDialect(tree, id)?.parent;
+  return parent ? map[parent] : undefined;
+}

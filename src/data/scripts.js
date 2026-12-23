@@ -26,6 +26,18 @@ function amharicVariants(phrase) {
 
 const ARABIC_MARKS_RE = /[\u064B-\u065F\u0670\u0640]/g; // vowel marks + tatweel
 
+// Marks each dialect node `ready` if any phrase or letter has content for it,
+// counting content keyed by its parent group (which its countries inherit)
+function markReady(nodes) {
+  const has = id => ARABIC_PHRASES.some(p => p.dialects?.[id]) || arabic.ARABIC_ROWS.some(r => r.dialectNotes?.[id]);
+  return nodes.map(n => {
+    if (!n.children) return { ...n, ready: n.id === 'none' || has(n.id) };
+    // countries inherit the group's beta flag (content not yet natively reviewed)
+    const children = n.children.map(c => ({ ...c, parent: n.id, beta: c.beta ?? n.beta, ready: has(c.id) || has(n.id) }));
+    return { ...n, children, ready: has(n.id) || children.some(c => c.ready) };
+  });
+}
+
 const AMHARIC_PHRASE_SET = {
   label: 'Amharic',
   phrases: amharicPhrases.PHRASES.map(p => ({ ...p, text: p.amharic })),
@@ -41,6 +53,7 @@ const AMHARIC_PHRASE_SET = {
   ownsScoreKey: key => !String(key).includes(':'),
   testPassed: progress => !!progress.phraseTestPassed,
   hasVowelToggle: false,
+  dialects: [],
 };
 
 const ARABIC_PHRASE_SET = {
@@ -64,6 +77,50 @@ const ARABIC_PHRASE_SET = {
     .some(([k, v]) => k.startsWith('arabic:') && v.pct >= 0.85),
   hasVowelToggle: true,
   stripVowels: str => str.replace(ARABIC_MARKS_RE, ''),
+  about: 'Scripts by Sun teaches Modern Standard Arabic (الفُصْحَى, al-fuSHaa): the Arabic of books, news, signs and official writing, the same in every Arab country. Day to day, people speak a regional dialect, which can sound quite different. Choose your dialect to also see, in writing, how it says the phrases that differ (and, on letter cards, how it pronounces some letters). Phrases marked FORMAL are correct standard Arabic that people rarely say in conversation.',
+  // "Your dialect" options. All are offered; `ready` is false until a dialect
+  // has notes written, and the pickers label those "coming soon".
+  // "Your dialect" options, as a tree (decided 2026-12-21): a group (Levantine,
+  // Gulf, Sudanic, Maghrebi) has `children`, one per country, and the learner
+  // picks a country; Egyptian and Iraqi are single countries with no sub-step.
+  // Content (phrase `dialects`, letter `dialectNotes`) can be keyed by a group
+  // id, which every country in it inherits, or by a country id to override it
+  // where that country differs. `ready` = there's content for it (own or
+  // inherited); the pickers label the rest "coming soon". `beta` = written
+  // but not yet checked by a native speaker; shown as a "beta" tag.
+  dialects: markReady([
+    { id: 'none',  label: 'None', flags: [], countries: '' },
+    { id: 'egy',   label: 'Egyptian', flags: ['🇪🇬'], countries: 'Egypt', beta: true },
+    { id: 'lev',   label: 'Levantine', flags: ['🇱🇧', '🇸🇾', '🇵🇸', '🇯🇴'], countries: 'Lebanon, Syria, Palestine, Jordan', beta: true, children: [
+      { id: 'lb', label: 'Lebanese',    flags: ['🇱🇧'], countries: 'Lebanon' },
+      { id: 'sy', label: 'Syrian',      flags: ['🇸🇾'], countries: 'Syria' },
+      { id: 'ps', label: 'Palestinian', flags: ['🇵🇸'], countries: 'Palestine' },
+      { id: 'jo', label: 'Jordanian',   flags: ['🇯🇴'], countries: 'Jordan' },
+    ] },
+    { id: 'gulf',  label: 'Gulf', flags: ['🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦'], countries: 'Saudi Arabia, UAE, Kuwait, Qatar, Bahrain, Oman, Yemen', beta: true, children: [
+      { id: 'sa', label: 'Saudi',    flags: ['🇸🇦'], countries: 'Saudi Arabia' },
+      { id: 'ae', label: 'Emirati',  flags: ['🇦🇪'], countries: 'UAE' },
+      { id: 'kw', label: 'Kuwaiti',  flags: ['🇰🇼'], countries: 'Kuwait' },
+      { id: 'qa', label: 'Qatari',   flags: ['🇶🇦'], countries: 'Qatar' },
+      { id: 'bh', label: 'Bahraini', flags: ['🇧🇭'], countries: 'Bahrain' },
+      { id: 'om', label: 'Omani',    flags: ['🇴🇲'], countries: 'Oman' },
+      { id: 'ye', label: 'Yemeni',   flags: ['🇾🇪'], countries: 'Yemen' },
+    ] },
+    { id: 'iraq',  label: 'Iraqi', flags: ['🇮🇶'], countries: 'Iraq' },
+    { id: 'sudan', label: 'Sudanic', flags: ['🇸🇩', '🇹🇩'], countries: 'Sudan, Chad', children: [
+      { id: 'sd', label: 'Sudanese', flags: ['🇸🇩'], countries: 'Sudan' },
+      { id: 'td', label: 'Chadian',  flags: ['🇹🇩'], countries: 'Chad' },
+    ] },
+    // Moroccan, Algerian and Tunisian differ a lot in everyday phrases, so a
+    // single "Maghrebi" line couldn't represent them (why this became a tree)
+    { id: 'magh',  label: 'Maghrebi', flags: ['🇲🇦', '🇩🇿', '🇹🇳', '🇱🇾'], countries: 'Morocco, Algeria, Tunisia, Libya, Mauritania', children: [
+      { id: 'ma', label: 'Moroccan',    flags: ['🇲🇦'], countries: 'Morocco' },
+      { id: 'dz', label: 'Algerian',    flags: ['🇩🇿'], countries: 'Algeria' },
+      { id: 'tn', label: 'Tunisian',    flags: ['🇹🇳'], countries: 'Tunisia' },
+      { id: 'ly', label: 'Libyan',      flags: ['🇱🇾'], countries: 'Libya' },
+      { id: 'mr', label: 'Mauritanian', flags: ['🇲🇷'], countries: 'Mauritania (Hassaniya)' },
+    ] },
+  ]),
 };
 
 export const SCRIPTS = {
@@ -75,6 +132,11 @@ export const SCRIPTS = {
     dir: 'ltr',
     font: "'Noto Sans Ethiopic', sans-serif",
     hasExtended: true, // archaic/labiovelar rows, gated by the "extended chars" setting
+    // Settings → "Extended characters" description for this script
+    // Read tab (sentences, dialogues, stories) unlocks at this level: reaching
+    // Level 6 guarantees ~85% of Levels 1-5, most of the alphabet
+    READ_MIN_LEVEL: 6,
+    EXTENDED_SETTING_DESC: 'Adds labiovelar (ቋ, ጓ, ኋ, ኳ) and archaic (ኸ) character families to lessons and quizzes. Each labiovelar family has 5 orders: only the wa-form appears in common words; the other orders are rare. Off by default.',
     FORM_META: fidel.VOWEL_ORDERS,
     FORMS_EXPLAINER: fidel.FORMS_EXPLAINER,
     // Level 1 lesson opens with an explainer of the 7 vowel orders, and every
@@ -99,10 +161,20 @@ export const SCRIPTS = {
     id: 'arabic',
     label: 'Arabic (ابجدية)',
     shortLabel: 'Arabic',
+    // Launched as beta (2026-12-22): content not yet checked by a native
+    // speaker. Shown as a "Beta" tag wherever a script is chosen.
+    beta: true,
     flag: '🇸🇦',
     dir: 'rtl',
     font: "'Noto Naskh Arabic', serif",
-    hasExtended: true, // hamza-seat rows (ء أ إ ؤ ئ آ), gated by the "extended chars" setting
+    hasExtended: true, // only the rare hamza seats ؤ ئ, gated by the "extended chars" setting
+    // Level 6, like Amharic: with the final 2026-12-18 order every common
+    // letter (including ع, Level 5, and the main hamza letters, Level 3) is in
+    // by then; Level 7 only adds the four "heavy" letters.
+    READ_MIN_LEVEL: 6,
+    // No Arabic reading content yet: the Read tab shows a coming-soon screen
+    hasReadContent: false,
+    EXTENDED_SETTING_DESC: 'Adds the two rarer hamza letters, ؤ (on waw) and ئ (on a dotless ya), to lessons and quizzes. Which seat a hamza takes follows rules with exceptions, so these are optional and come in Level 7. The common hamza letters (ء أ إ آ) are always taught, in Level 3. Off by default.',
     FORM_META: arabic.POSITION_FORMS,
     FORMS_EXPLAINER: arabic.FORMS_EXPLAINER,
     REFERENCE: arabic.DIACRITICS, // supplementary reading content, not part of the quiz/mastery flow

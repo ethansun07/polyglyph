@@ -108,6 +108,9 @@ function TeachStep({ lesson, script, syllables, settings, onStart }) {
         <button className="btn btn-secondary" onClick={() => setIdx(i => i - 1)} disabled={idx === 0}>← Back</button>
         <button className="btn btn-primary" onClick={next}>{isLast ? 'Start Practice →' : 'Next →'}</button>
       </div>
+      {/* For learners who already know the marks: skips the teaching, not the
+          practice quiz, which still has to be passed to unlock the next level */}
+      {!isLast && <button className="lesson-skip-intro-link" onClick={onStart}>Skip to practice</button>}
     </div>
   );
 }

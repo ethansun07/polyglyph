@@ -38,8 +38,16 @@ export const FORMS_EXPLAINER = {
 // typed separately, so the breakdown can't drift from the alphabet data.
 export const FORMS_INTRO = {
   heading: 'How Arabic letters connect',
+  // First card: reading/writing direction, the very first thing a beginner
+  // needs. `word` is shown with its letters numbered in reading order.
+  directionCard: {
+    title: 'Right to left',
+    text: 'Arabic is read and written from right to left: start at the right edge and move left. The same goes for whole lines and pages, so an Arabic book opens from what English readers would call the back.',
+    word: 'باب',
+    meaning: 'door',
+  },
   shapesTitle: 'One letter, up to 4 shapes',
-  shapesIntro: "Arabic is written right to left, and the letters in a word join together. A letter's shape changes depending on whether it's joined to the letter before it, the letter after it, both, or neither.",
+  shapesIntro: "The letters in a word join together. A letter's shape changes depending on whether it's joined to the letter before it, the letter after it, both, or neither.",
   shapesOutro: 'All four are the same letter, with the same sound. The isolated shape is the "dictionary" version you see in alphabet charts and when a letter stands alone. Inside words you\'ll mostly see the joined shapes.',
   partSub: 'base', // under each part of a word: the letter's base (isolated) shape
   startLabel: 'Meet the letters →',
@@ -69,12 +77,16 @@ export const FORMS_INTRO = {
 
 // Shown in the full-chart's "Extended" section (FullChart.jsx) — same role
 // LABIOVELAR_INFO/ARCHAIC_INFO play for fidel.js's supplementary rows.
-export const EXTENDED_INFO = 'The hamza (ء) is a glottal stop written on one of several "seats" (ء أ إ ؤ ئ آ) depending on the surrounding short vowels — the sound never changes, only the seat does. These are genuinely irregular (seat-choice rules have exceptions), so they\'re taught after the core 28 letters. Enable in Settings → Extended characters to include them in quizzes.';
+export const EXTENDED_INFO = 'The hamza (ء) is a glottal stop written on one of several "seats" depending on the surrounding vowels. The common ones (ء أ إ آ) are taught in Level 3. These two, ؤ (on waw) and ئ (on a dotless ya), follow seat-choice rules with exceptions, so they\'re optional. Enable them in Settings → Extended characters to include them in quizzes.';
 
 function forms(...pairs) {
   return pairs.map(([order, char, romanization]) => ({ order, char, romanization }));
 }
 
+// `dialectNotes` (added 2026-12-18): { egy|lev|gulf|magh: text } on letters a
+// dialect pronounces differently (ج ق ث ذ ظ in Egyptian). Letter cards show
+// the one for the learner's chosen dialect (src/utils/dialect.js). Text only.
+// Egyptian first-pass checked by the user; needs a native reviewer.
 export const ARABIC_ROWS = [
   {
     id: 'alif',
@@ -95,6 +107,7 @@ export const ARABIC_ROWS = [
   },
   {
     id: 'tha',
+    dialectNotes: { egy: 'In Egyptian, ث is usually said "t" or "s": ثَلَاثَة is "talaata" (three).', lev: 'In Levantine, ث is usually said "t" or "s": ثَلَاثَة is "tlaate".' },
     baseName: 'ث',
     forms: forms([1, 'ث', 'th'], [2, 'ﺛ', 'th'], [3, 'ﺜ', 'th'], [4, 'ﺚ', 'th']),
     note: '💡 ث is romanized th: the "th" sound in "think".',
@@ -102,6 +115,7 @@ export const ARABIC_ROWS = [
 
   {
     id: 'jim',
+    dialectNotes: { egy: 'In Egyptian, ج is said as a hard "g": جَمَل is "gamal" (camel), not "jamal".', lev: 'In Lebanon and Syria, ج is a soft "zh", like the s in "measure": جَمَل is "zhamal". In Jordan and Palestine it\'s "j".', gulf: 'In Kuwait, the UAE and Bahrain, ج is often said "y": دَجَاج (chicken) is "diyaay". Elsewhere in the Gulf it\'s "j".' },
     baseName: 'ج',
     forms: forms([1, 'ج', 'j'], [2, 'ﺟ', 'j'], [3, 'ﺠ', 'j'], [4, 'ﺞ', 'j']),
     note: '💡 ج, ح, خ share the same base hook shape — dot below / no dot / dot above. Another family to learn together.',
@@ -127,6 +141,7 @@ export const ARABIC_ROWS = [
 
   {
     id: 'dhal',
+    dialectNotes: { egy: 'In Egyptian, ذ is usually said "d" or "z": ذَهَب is "dahab" (gold).', lev: 'In Levantine, ذ is usually said "d" or "z": ذَهَب is "dahab".' },
     baseName: 'ذ',
     forms: forms([1, 'ذ', 'dh'], [4, 'ﺬ', 'dh']),
     note: '💡 ذ is romanized dh: the "th" in "this" (voiced, unlike ث). Same shape as د plus a dot.',
@@ -176,6 +191,7 @@ export const ARABIC_ROWS = [
 
   {
     id: 'za',
+    dialectNotes: { egy: 'In Egyptian, ظ is usually said as a heavy "z": ظَرْف is "Zarf" (envelope).', lev: 'In Levantine, ظ is usually said as a heavy "z".' },
     baseName: 'ظ',
     forms: forms([1, 'ظ', 'Z'], [2, 'ﻇ', 'Z'], [3, 'ﻈ', 'Z'], [4, 'ﻆ', 'Z']),
     note: '💡 ظ is romanized with a capital Z: an emphatic version of ذ.',
@@ -200,12 +216,14 @@ export const ARABIC_ROWS = [
 
   {
     id: 'qaf',
+    dialectNotes: { egy: 'In Egyptian, ق is usually said as a glottal stop, a catch in the throat (\'): قَلْب is "\'alb" (heart). In formal and religious words it stays "q".', lev: 'In Levantine, ق is usually a glottal stop (\') in the cities: قَلْب is "\'alb". In rural Palestine and Jordan it\'s often "k" or "g".', gulf: 'In Gulf Arabic, ق is usually a hard "g": قَهْوَة is "gahwa".' },
     baseName: 'ق',
     forms: forms([1, 'ق', 'q'], [2, 'ﻗ', 'q'], [3, 'ﻘ', 'q'], [4, 'ﻖ', 'q']),
     note: '💡 ق is a deep "k" made further back in the throat than ك — historically the same family as ف with a different dot count.',
   },
   {
     id: 'kaf',
+    dialectNotes: { gulf: 'In Kuwait and parts of Saudi Arabia and the UAE, ك is sometimes said "ch" (as in "church"), mostly next to an "i" sound: كَلْب is "chalb".' },
     baseName: 'ك',
     forms: forms([1, 'ك', 'k'], [2, 'ﻛ', 'k'], [3, 'ﻜ', 'k'], [4, 'ﻚ', 'k']),
   },
@@ -265,27 +283,25 @@ export const ARABIC_ROWS = [
   // ── Hamza seats (extended, opt in via Settings → Extended characters) ─────
   // The hamza (glottal stop, ') is written on one of several "seats" depending
   // on the surrounding short vowels — the sound never changes, only the seat
-  // does, so every row below romanizes as ' (apostrophe). These are genuinely irregular
-  // (seat-choice rules have exceptions) so they're taught after the core 28
-  // letters, same role "archaic"/"labiovelar" rows play for Amharic.
+  // does, so every row below romanizes as ' (apostrophe). Since 2026-12-18 the
+  // common ones (ء أ إ آ) are core letters taught in Level 3: they're in a huge
+  // number of everyday words (أَنَا, أَيْن, إِنْ شَاءَ اللَّه). Only ؤ and ئ, the
+  // rarer seats with the irregular rules, stay optional (\`extended\`) in Level 7.
   {
     id: 'hamza',
     baseName: 'ء',
-    extended: true,
     forms: forms([1, 'ء', '\'']),
     note: '💡 ء (hamza on the line) never connects to neighboring letters and never changes shape, unlike the seated forms below.',
   },
   {
     id: 'alifHamzaAbove',
     baseName: 'أ',
-    extended: true,
     forms: forms([1, 'أ', '\''], [4, 'ﺄ', '\'']),
     note: '💡 أ is hamza seated on alif, written when the hamza is followed or preceded by "a" or "u" — most often at the start of a word, e.g. أَحمَد (aHmad).',
   },
   {
     id: 'alifHamzaBelow',
     baseName: 'إ',
-    extended: true,
     forms: forms([1, 'إ', '\''], [4, 'ﺈ', '\'']),
     note: '💡 إ is hamza seated below alif, written for a word-initial hamza followed by "i", e.g. إِسْم (ism, "name").',
   },
@@ -306,7 +322,6 @@ export const ARABIC_ROWS = [
   {
     id: 'alifMaddah',
     baseName: 'آ',
-    extended: true,
     forms: forms([1, 'آ', '\'aa'], [4, 'ﺂ', '\'aa']),
     note: '💡 آ (alif maddah) is a hamza immediately followed by a long aa: writing أا would double the alif, so they merge into one letter with the ~ mark instead, e.g. قُرْآن (qur\'aan, "Quran").',
   },
@@ -409,6 +424,25 @@ export const BREAK_APART_WORDS = {
 
 const HARAKAT_RE = /[ً-ْٰ]/g;
 
+/** Text to give a speech voice, so it reads the word the way it's written.
+ *  A word whose last letter carries no vowel mark (نَبَات) is said without a
+ *  case ending, but voices add a formal one ("nabaatun") unless told not to.
+ *  Putting a sukun (ْ, "no vowel") on that last letter tells them. Only for
+ *  audio: the text on screen is never changed. Words already ending in a mark
+ *  (شُكْرًا, بَ) and ones ending in a long-vowel alif (ا ى) are left alone. */
+export function pausalForm(text) {
+  const SUKUN = '\u0652';
+  return text.split(/(\s+)/).map(word => {
+    // last letter, then an optional shadda (doubling, not a vowel), then
+    // anything that isn't a letter or mark (punctuation like "...")
+    const m = word.match(/^(.*?)([\u0621-\u064A])(\u0651?)([^\u0621-\u0652]*)$/s);
+    if (!m) return word;            // no Arabic letter at the end, or a vowel mark already
+    const [, head, last, shadda, tail] = m;
+    if (last === 'ا' || last === 'ى') return word;
+    return head + last + shadda + SUKUN + tail;
+  }).join('');
+}
+
 /** Split an Arabic word into its letters, in reading order, each with the
  *  joined shape it takes in this word. Vowel marks are dropped. A letter
  *  joins the previous one if that one connects forward (has an initial
@@ -435,30 +469,33 @@ export function splitWord(text) {
 }
 
 // ─── Levels ───────────────────────────────────────────────────────────────────
-// Order decided 2026-12-18: the sequence of the Alif Baa textbook (3rd ed.,
-// the standard US university first-year book), which is alphabet order with
-// the long vowels brought forward, changed so the most common letters come
-// early. Alif Baa teaches ل م ن ه last; here they come in Levels 1-2, which is
-// what lets real words and phrases appear before the end (phrases unlocked
-// after each level went from 0/0/1/1/1/9/49 to 0/3/3/10/20/31/49). Otherwise
-// look-alike families still stay together (ب ت ث ن, ج ح خ, د ذ ر ز, ...).
-//   1  ا ب ت ث ن     Alif Baa unit 2 + ن (same "tooth" shape as ب ت ث)
-//   2  و ي ل م ه ة   unit 3's long vowels + the most common letters; ة with ه
-//   3  ج ح خ         unit 3
-//   4  د ذ ر ز       unit 4
-//   5  س ش ص ض       unit 5
-//   6  ف ق ك ى       unit 7
-//   7  ط ظ ع غ       unit 6, plus the hamza seats (extended)
-// Word lists, phrases and Break-it-apart words compute their level from their
-// letters (getTextLevel), so changing this order never needs them re-tagged.
+// Order (decided 2026-12-18, adjusted the same day): the sequence of the Alif
+// Baa textbook (3rd ed., the standard US university first-year book), which is
+// alphabet order with the long vowels brought forward, changed so the most
+// common letters come early:
+//   1  ا ب ت ث ن        Alif Baa unit 2 + ن (same "tooth" shape as ب ت ث)
+//   2  و ي ل م ه ة      unit 3's long vowels + the most common letters; ة with ه
+//   3  ج ح خ  ء أ إ آ   unit 3 + the common hamza letters
+//   4  د ذ ر ز ك        unit 4 + ك (moved up: it's also the "your" ending,
+//                       so 13 phrases like شُكْرًا, عَلَيْكُم waited on it)
+//   5  س ش ع غ          unit 5's س ش + unit 6's ع غ
+//   6  ف ق ى            unit 7's ف ق look-alike pair, + ى
+//   7  ط ظ ص ض  (ؤ ئ)   the "heavy" letters together; ؤ ئ optional extras
+// Later adjustments the same day spread the phrases out: hamza to Level 3 and
+// ع غ swapped with ص ض (hamza and ع alone were holding back 39 phrases), then
+// ك from Level 6 to 4. New phrases per level went from 0/7/4/16/17/27/53 to
+// about 0/4/11/21/29/20/14 (for the 99-phrase set).
+// Look-alike families still stay together. Word lists, phrases and
+// Break-it-apart words compute their level from their letters (getTextLevel),
+// so changing this order never needs them re-tagged.
 export const LEVELS = [
   { level: 1, rowIds: ['alif', 'ba', 'ta', 'tha', 'nun'] },
   { level: 2, rowIds: ['waw', 'ya', 'lam', 'mim', 'ha3', 'taMarbuta'] },
-  { level: 3, rowIds: ['jim', 'ha2', 'kha'] },
-  { level: 4, rowIds: ['dal', 'dhal', 'ra', 'zay'] },
-  { level: 5, rowIds: ['sin', 'shin', 'sad', 'dad'] },
-  { level: 6, rowIds: ['fa', 'qaf', 'kaf', 'alifMaqsura'] },
-  { level: 7, rowIds: ['ta2', 'za', 'ayn', 'ghayn', 'hamza', 'alifHamzaAbove', 'alifHamzaBelow', 'wawHamza', 'yaHamza', 'alifMaddah'] },
+  { level: 3, rowIds: ['jim', 'ha2', 'kha', 'hamza', 'alifHamzaAbove', 'alifHamzaBelow', 'alifMaddah'] },
+  { level: 4, rowIds: ['dal', 'dhal', 'ra', 'zay', 'kaf'] },
+  { level: 5, rowIds: ['sin', 'shin', 'ayn', 'ghayn'] },
+  { level: 6, rowIds: ['fa', 'qaf', 'alifMaqsura'] },
+  { level: 7, rowIds: ['ta2', 'za', 'sad', 'dad', 'wawHamza', 'yaHamza'] },
 ];
 
 // ─── Helpers (mirrors fidel.js exactly) ───────────────────────────────────────

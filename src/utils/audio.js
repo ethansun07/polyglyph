@@ -12,6 +12,8 @@
  * specifically.
  */
 
+import { pausalForm } from '../data/arabic.js';
+
 let currentAudio = null;
 
 // Bumped by every function below that starts a new playback attempt.
@@ -168,7 +170,7 @@ export async function playPhraseAudio(phrase, settings) {
   // phrase objects simply don't have them, so those branches already no-op.
   const voice = await resolveVoiceForLanguage(phrase.language || 'amharic');
   if (voice && isCurrentToken(token)) {
-    speakWithVoice(phrase.amharic || phrase.arabic, voice);
+    speakWithVoice(phrase.amharic || pausalForm(phrase.arabic), voice);
   }
 }
 
@@ -201,7 +203,8 @@ export async function playWordAudio(word, settings) {
   // when `language` is absent, so existing calls are unaffected.
   const voice = await resolveVoiceForLanguage(word.language || 'amharic');
   if (voice && isCurrentToken(token)) {
-    speakWithVoice(word.amharic || word.text, voice);
+    // Arabic: read as written, with no case ending added (see pausalForm)
+    speakWithVoice(word.language === 'arabic' ? pausalForm(word.text) : (word.amharic || word.text), voice);
   }
 }
 

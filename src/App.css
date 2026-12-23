@@ -398,6 +398,9 @@ a { color: var(--primary); }
   padding: 1.75rem 1.5rem;
   text-align: center;
   animation: nav-sheet-in 0.22s cubic-bezier(.2,.8,.2,1);
+  /* The dialect step has 8 cards: scroll inside the sheet on short screens */
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
 }
 .lang-picker-icon { color: var(--primary); margin-bottom: 0.5rem; }
 .lang-picker-title { font-size: 1.15rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
@@ -879,11 +882,18 @@ a { color: var(--primary); }
   line-height: 1.4;
 }
 .row-nav-base {
-  font-family: var(--fidel-font);
-  font-size: 1.2rem;
+  /* UI font for the Latin part ("— aa family"); the letter itself is in the
+     span below. With the script font on the whole line, Latin text picked up
+     Noto Naskh Arabic's serif letters and looked out of place. */
+  font-family: var(--ui-font);
+  font-weight: 600;
+  font-size: 1.05rem;
   color: var(--text);
   display: block;
 }
+
+.row-nav-base [dir],
+.audio-step-reveal bdi { font-family: var(--fidel-font); font-size: 1.25em; font-weight: 400; }
 
 .row-note {
   background: var(--green-light);
@@ -1579,6 +1589,9 @@ code {
 .wci-mastered { background: var(--gold-light); color: var(--gold); }
 
 /* Canvas */
+/* Landscape canvas for whole words (WordWritingMode); overrides the square
+   letter canvas below via higher specificity */
+.drawing-canvas.drawing-canvas-wide { aspect-ratio: 5 / 2; max-height: 240px; }
 .drawing-canvas {
   display: block;
   width: 100%;
@@ -1717,6 +1730,104 @@ code {
 
 /* ─── Common Phrases ──────────────────────────────────────────────────────── */
 .phrases-header        { margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+/* Dialect choice buttons (Settings + Phrases page): wrap onto more lines
+   instead of scrolling sideways like the level selector, so every option
+   (7 of them) stays visible */
+.dialect-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+.dialect-options .level-pill { flex: 0 0 auto; }
+.dialect-picker { margin-top: 0; margin-bottom: 0.75rem; }
+.dialect-sub-options { margin-top: 0.45rem; padding-left: 0.75rem; border-left: 3px solid var(--green-light); }
+.dialect-caret { margin-left: 0.3rem; font-size: 0.75em; opacity: 0.7; }
+.level-pill.dialect-group-open { border-color: var(--primary-light); }
+.dialect-picker-label { font-size: 0.8rem; font-weight: 600; color: var(--text-sec); white-space: nowrap; }
+.letter-dialect-note {
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--bg);
+  border-left: 3px solid var(--primary-light);
+  border-radius: 4px;
+  padding: 0.45rem 0.7rem;
+  margin-bottom: 0.5rem;
+}
+.phrase-dialect-line {
+  font-size: 0.88rem;
+  color: var(--text);
+  background: var(--bg);
+  border-left: 3px solid var(--primary-light);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  margin-top: 0.4rem;
+  text-align: left;
+}
+.phrase-dialect-label { font-weight: 700; color: var(--primary-dark); }
+.phrase-dialect-translit { color: var(--text-sec); }
+.phrase-dialect-note { font-size: 0.78rem; color: var(--text-dim); margin-top: 0.15rem; }
+.ww-prompt-meaning { font-size: 0.95rem; font-style: italic; color: var(--text-sec); }
+.ww-prompt-rom { font-size: 1.6rem; font-weight: 700; color: var(--primary); letter-spacing: 0.02em; }
+.ww-hint-btn { background: none; border: none; font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0.2rem; }
+.ww-pieces { display: flex; justify-content: center; gap: 0.4rem; font-family: var(--fidel-font); font-size: 1.6rem; color: var(--text-sec); }
+.ww-pieces-big { font-size: 2.2rem; color: var(--text); margin: 0.3rem 0; }
+.ww-pieces span { padding: 0 0.35rem; border: 1.5px dashed var(--border); border-radius: var(--radius-sm); }
+.ww-pickoff-parts { display: flex; justify-content: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.ww-pickoff-part {
+  font-family: var(--fidel-font);
+  font-size: 1.8rem;
+  min-width: 3.2rem;
+  padding: 0.3rem 0.6rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text);
+}
+.ww-pickoff-part.ww-off { border-color: var(--red); background: var(--red-light); color: var(--red); }
+.letter-used-in { font-size: 0.85rem; color: var(--text-sec); margin-bottom: 0.75rem; text-align: center; }
+.letter-used-in-word { font-family: var(--fidel-font); font-size: 1.15rem; color: var(--text); }
+.ww-answer { font-family: var(--fidel-font); font-size: 3.2rem; line-height: 1.4; color: var(--text); }
+.ww-answer-note { font-size: 0.78rem; color: var(--text-dim); }
+.lang-picker-flags { font-size: 1.2rem; line-height: 1.2; letter-spacing: 0.08em; white-space: nowrap; }
+.pill-soon {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-left: 0.35rem;
+}
+.lang-picker-card-plain { background: var(--bg); }
+.lang-picker-soon { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--primary); opacity: 0.75; }
+.lang-picker-card-plain .lang-picker-label { color: var(--text-sec); }
+.lang-picker-sublabel { font-size: 0.72rem; color: var(--text-dim); text-align: center; }
+.phrase-formal-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-sec);
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+  padding: 0.1rem 0.45rem;
+  white-space: nowrap;
+}
+.phrase-course-complete {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--green-light);
+  border: 1.5px solid var(--primary-light);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  color: var(--primary-dark);
+  text-align: left;
+  max-width: 34rem;
+}
+.phrase-course-complete-title { font-weight: 800; font-size: 1.05rem; }
+.phrase-course-complete-sub { font-size: 0.85rem; color: var(--text-sec); margin-top: 0.15rem; }
 .vowel-toggle {
   display: inline-flex;
   align-items: center;
@@ -2048,6 +2159,13 @@ code {
   color: var(--text-sec);
 }
 .num-section-arrow { font-size: 0.7rem; color: var(--text-dim); }
+.num-ar-note { margin-bottom: 1rem; }
+.num-ar-note p { margin: 0; line-height: 1.55; }
+.num-ar-row { display: inline-flex; gap: 0.4em; font-family: 'Noto Naskh Arabic', serif; font-size: 1.15em; direction: ltr; vertical-align: baseline; }
+.num-ar-inline { font-family: 'Noto Naskh Arabic', serif; font-size: 1.15em; direction: ltr; unicode-bidi: isolate; }
+.num-ar-prompt { font-family: 'Noto Naskh Arabic', serif; direction: ltr; unicode-bidi: isolate; }
+.num-ar-prompt-latin { font-family: var(--ui-font); font-weight: 700; }
+.num-ar-choice { font-family: 'Noto Naskh Arabic', serif; font-size: 1.6rem; direction: ltr; }
 .num-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
@@ -3300,6 +3418,9 @@ code {
   text-align: center;
 }
 .nonconnector-tag b { color: var(--primary-dark); }
+.direction-demo { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.direction-arrow { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+.direction-step { font-size: 0.75rem; font-weight: 800; color: var(--primary); }
 .connect-meaning { font-size: 0.9rem; color: var(--text-sec); font-style: italic; margin-top: -0.4rem; }
 
 /* ─── Break it apart (BreakApart.jsx) ─────────────────────────────────────── */
@@ -3499,8 +3620,10 @@ code {
 .audio-step-play:hover { background: var(--primary-dark); }
 
 .audio-step-reveal {
-  font-family: var(--fidel-font);
-  font-size: 1.5rem;
+  /* "ب = b": UI font for the romanization, letter font only on the <bdi> */
+  font-family: var(--ui-font);
+  font-weight: 600;
+  font-size: 1.3rem;
   text-align: center;
   color: var(--primary);
   margin-top: 0.5rem;

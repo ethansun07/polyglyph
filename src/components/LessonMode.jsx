@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, Fragment } from 'react';
 import { Volume2, VolumeX, Check, CheckCircle2, XCircle, Grid3x3, PartyPopper, Info } from 'lucide-react';
 import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
+import { loadDialect, dialectEntry } from '../utils/dialect.js';
 import { recordAnswer } from '../utils/progress.js';
 import { weightedRandomPick, buildQuizChoices, shuffle, sameAnswer, pickDistinctSounds } from '../utils/quiz.js';
 import { playCharAudio } from '../utils/audio.js';
@@ -37,7 +38,9 @@ function canPlayAudio(char) {
 function FormsIntroStep({ script, onStart, startAtEnd = false, finishLabel }) {
   const intro = script.FORMS_INTRO;
   const [idx, setIdx] = useState(0);
-  const total = 1 + intro.words.length;
+  // Optional direction card (Arabic) comes first, then shapes, then words
+  const dirCards = intro.directionCard ? 1 : 0;
+  const total = dirCards + 1 + intro.words.length;
   const isLast = idx === total - 1;
   // Coming back from the first letter card should land on the card the
   // learner just left (the last one), not restart from the top.
@@ -50,7 +53,9 @@ function FormsIntroStep({ script, onStart, startAtEnd = false, finishLabel }) {
   function next() { isLast ? onStart() : setIdx(i => i + 1); }
   useEnterKey(true, next);
 
-  const word = idx > 0 ? intro.words[idx - 1] : null;
+  const isDirection = dirCards > 0 && idx === 0;
+  const word = idx > dirCards ? intro.words[idx - dirCards - 1] : null;
+  const dirParts = intro.directionCard ? script.splitWord?.(intro.directionCard.word) || [] : [];
 
   return (
     <div className="lesson-teach">
@@ -58,7 +63,24 @@ function FormsIntroStep({ script, onStart, startAtEnd = false, finishLabel }) {
         <span className="lesson-teach-level">{intro.heading} · {idx + 1}/{total}</span>
       </div>
 
-      {!word ? (
+      {isDirection ? (
+        <div className="lesson-teach-card connect-card">
+          <div className="connect-title">{intro.directionCard.title}</div>
+          <div className="direction-demo">
+            <div className="connect-word" dir="rtl">{intro.directionCard.word}</div>
+            <div className="direction-arrow" aria-hidden="true">← read this way, starting on the right</div>
+            <div className="connect-parts" dir="rtl">
+              {dirParts.map((p, i) => (
+                <div key={i} className="connect-form">
+                  <span className="direction-step">{i + 1}</span>
+                  <span className="connect-form-char">{p.letter}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="connect-text">{intro.directionCard.text}</p>
+        </div>
+      ) : !word ? (
         <div className="lesson-teach-card connect-card">
           <div className="connect-title">{intro.shapesTitle}</div>
           <p className="connect-text">{intro.shapesIntro}</p>
@@ -122,6 +144,7 @@ function FormsIntroStep({ script, onStart, startAtEnd = false, finishLabel }) {
 }
 
 function IntroStep({ level, progress, onStart, onBack, onShowForms, active = true, script }) {
+  const dialect = loadDialect();
   const includeExtended = progress?.settings?.extendedChars || false;
   const rows = script.getLevelRows(level, includeExtended);
   const [rowIdx,  setRowIdx]  = useState(0);
@@ -236,7 +259,10 @@ function IntroStep({ level, progress, onStart, onBack, onShowForms, active = tru
       </div>
 
       {/* Row strip — all 7 chars, tap any to jump */}
-{currentRow?.wordFinalOnly && (
+{dialectEntry(currentRow?.dialectNotes, script.PHRASE_SET?.dialects, dialect) && (
+        <div className="letter-dialect-note">{dialectEntry(currentRow.dialectNotes, script.PHRASE_SET.dialects, dialect)}</div>
+      )}
+      {currentRow?.wordFinalOnly && (
         <div className="nonconnector-tag">
           <b>End of a word only</b> · this letter only ever appears as the last letter of a word
         </div>

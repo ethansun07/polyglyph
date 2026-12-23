@@ -34,6 +34,8 @@ import { getHighestUnlockedLevel, isLevel7Mastered, isReadModeUnlocked, getLangH
 import { SCRIPTS, DEFAULT_LANGUAGE, getScript } from './data/scripts.js';
 import { SITE_NAME } from './config/site.js';
 import VowelLesson from './components/VowelLesson.jsx';
+import ReadPlaceholder from './components/ReadPlaceholder.jsx';
+import ArabicNumbers from './components/ArabicNumbers.jsx';
 
 // Levels 1-6 finish their word drill when the next level unlocks. Level 7 has
 // no level 8 to unlock, so it's eligible once level 7 mastery itself is hit —
@@ -165,7 +167,15 @@ export default function App() {
       // flight. If so, this stale response is for the WRONG account —
       // applying it would leak one user's progress onto another's.
       if (auth.currentUser?.uid !== firebaseUser.uid) return;
-      const loaded = updateStreak(cloud || loadProgress());
+      // The cloud only stores some settings (audio); others live only in this
+      // device's cache (activeLanguage, extendedChars). Taking cloud.settings
+      // wholesale wiped those on every load, so a chosen script was forgotten
+      // on refresh. Keep the local ones, letting the cloud win where it has a
+      // value. (An account switch already cleared the local cache above.)
+      const local = loadProgress();
+      const loaded = updateStreak(cloud
+        ? { ...cloud, settings: { ...(local.settings || {}), ...(cloud.settings || {}) } }
+        : local);
       setProgress(loaded);
       saveProgress(loaded);
       prevHighestLevelByLang.current = {}; // recomputed lazily per language as needed
@@ -374,7 +384,11 @@ export default function App() {
           />
         );
       case 'read':
-        return <SentenceReader progress={progress} />;
+        // Reading content is Amharic-only so far; other scripts get their own
+        // locked / coming-soon screen instead of Amharic passages
+        return getScript(activeLanguage).hasReadContent === false
+          ? <ReadPlaceholder progress={progress} language={activeLanguage} />
+          : <SentenceReader progress={progress} />;
       case 'write':
         return <WritingPractice key={`${activeLanguage}-${writeInitialMode}`} progress={progress} initialMode={writeInitialMode || 'copy'} language={activeLanguage} />;
       case 'phrases':
@@ -382,9 +396,10 @@ export default function App() {
         // script's PHRASE_SET in scripts.js.
         return <CommonPhrases key={`${activeLanguage}-${phrasesInitialMode}`} progress={progress} initialMode={phrasesInitialMode || 'browse'} onProgressUpdate={handleProgressUpdate} language={activeLanguage} />;
       case 'numbers':
-        return (
-          <EthiopicNumbers settings={progress.settings} />
-        );
+        // Each script's own numerals: Ethiopic (፩ ፪ …) or Arabic (١ ٢ …)
+        return activeLanguage === 'arabic'
+          ? <ArabicNumbers settings={progress.settings} />
+          : <EthiopicNumbers settings={progress.settings} />;
       case 'chart':
         return <FullChart progress={progress} language={activeLanguage} />;
       case 'settings':
@@ -403,7 +418,7 @@ export default function App() {
   }
 
   const streak = progress.streak?.count || 0;
-  const readUnlocked = isReadModeUnlocked(progress);
+  const readUnlocked = isReadModeUnlocked(progress, activeLanguage);
   const isMoreActive = NAV_MORE.some(item => item.id === page) || page === 'admin';
 
   // Renders a NAV_MORE item. Shared by the always-in-DOM copy that CSS
@@ -423,7 +438,7 @@ export default function App() {
             {isReadLocked
               ? <Lock size={20} strokeWidth={2.25} />
               : item.id === 'numbers'
-                ? <span className="nav-icon-glyph">፩</span>
+                ? <span className="nav-icon-glyph">{activeLanguage === 'arabic' ? '١' : '፩'}</span>
                 : <NavIcon size={20} strokeWidth={2.25} />}
           </span>
         </span>
@@ -470,6 +485,7 @@ export default function App() {
                       onClick={() => setLanguage(s.id)}
                     >
                       <span>{s.label}</span>
+                      {s.beta && <span className="pill-soon">beta</span>}
                       {activeLanguage === s.id && <Check size={14} strokeWidth={2.5} />}
                     </button>
                   ))}

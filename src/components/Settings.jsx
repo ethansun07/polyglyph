@@ -6,12 +6,18 @@ import { resetPhraseProgress } from '../utils/phraseProgress.js';
 import { resetNumberProgress } from '../utils/numberProgress.js';
 import { resetReadingProgress } from '../utils/readingProgress.js';
 import { deleteMainProgressFromCloud, submitFeedback } from '../utils/firebase.js';
+import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
+import { loadDialect, saveDialect } from '../utils/dialect.js';
+import DialectPicker from './DialectPicker.jsx';
 
 export default function Settings({ progress, onProgressUpdate, user }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackStatus, setFeedbackStatus] = useState(null); // null | 'sending' | 'sent' | 'error'
+  const language = progress.settings?.activeLanguage || DEFAULT_LANGUAGE;
+  const dialectOptions = getScript(language).PHRASE_SET?.dialects || [];
+  const [dialect, setDialectState] = useState(loadDialect);
 
   async function handleSendFeedback() {
     const message = feedbackText.trim();
@@ -62,7 +68,8 @@ export default function Settings({ progress, onProgressUpdate, user }) {
         <div className="settings-row">
           <div>
             <div className="settings-row-label">Extended characters</div>
-            <div className="settings-row-desc">Adds labiovelar (ቋ, ጓ, ኋ, ኳ) and archaic (ኸ) character families to lessons and quizzes. Each labiovelar family has 5 orders: only the wa-form appears in common words; the other orders are rare. Off by default.</div>
+            {/* The toggle is shared, but what it adds depends on the active script */}
+            <div className="settings-row-desc">{getScript(language).EXTENDED_SETTING_DESC}</div>
           </div>
           <button
             className={`toggle-btn ${progress.settings?.extendedChars ? 'toggle-on' : ''}`}
@@ -72,6 +79,17 @@ export default function Settings({ progress, onProgressUpdate, user }) {
           </button>
         </div>
       </div>
+
+      {dialectOptions.length > 1 && (
+        <div className="settings-section">
+          <h3 className="settings-section-title"><MessageCircle size={16} /> Your dialect</h3>
+          <p className="settings-row-desc">
+            Everything is taught in Modern Standard Arabic. Pick your dialect to also see notes on letters it
+            pronounces differently and on phrases it says differently.
+          </p>
+          <DialectPicker dialects={dialectOptions} value={dialect} onChange={d => { setDialectState(d); saveDialect(d); }} />
+        </div>
+      )}
 
       {/* Mastery */}
       <div className="settings-section">
