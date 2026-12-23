@@ -9,8 +9,18 @@
 
 const KEY = 'phrases_dialect';
 
+// Levantine, Gulf and Sudanic used to have a country step (until 2026-12-22);
+// a saved country from then maps to its group.
+const FORMER_COUNTRIES = {
+  lb: 'lev', sy: 'lev', ps: 'lev', jo: 'lev', sd: 'sudan', td: 'sudan',
+  sa: 'gulf', ae: 'gulf', kw: 'gulf', qa: 'gulf', bh: 'gulf', om: 'gulf', ye: 'gulf',
+};
+
 export function loadDialect() {
-  try { return localStorage.getItem(KEY) || 'none'; } catch { return 'none'; }
+  try {
+    const d = localStorage.getItem(KEY) || 'none';
+    return FORMER_COUNTRIES[d] || d;
+  } catch { return 'none'; }
 }
 
 /** Whether the learner has ever answered the dialect question on this device

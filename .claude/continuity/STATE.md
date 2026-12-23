@@ -267,18 +267,22 @@ are `formal` (badge + dialect equivalents by region in their notes).
 The dialect is asked once right after picking Arabic in the first-run
 LanguagePicker (with Skip), and also drives `dialectNotes` on letter rows
 (arabic.js): Egyptian notes on ج ق ث ذ ظ show on Lesson/Learn letter cards.
-**Dialect tree (2026-12-21):** PHRASE_SET.dialects is now groups with
-countries: Levantine (lb sy ps jo), Gulf (sa ae kw qa bh om ye), Sudanic (sd td),
-Maghrebi (ma dz tn ly mr); Egyptian (egy) and Iraqi (iraq) are single. The saved
-choice is always a country/single id. Content can be keyed by group id and is
+**Dialect tree (2026-12-21; trimmed 2026-12-22):** only Maghrebi (ma dz tn ly
+mr) has a country step, since its countries really differ. Egyptian, Levantine,
+Gulf, Iraqi and Sudanic (Sudan + Chad, both flags) are single choices (Levantine/Gulf
+countries differ only in a word here and there; the user felt per-country was too
+much). Country differences inside Lev/Gulf are `also: [{ where, arabic,
+transliteration, note }]` lines on the group entry, shown under it and accepted
+in Type mode. Old saved country ids (lb, sa, …) map to their group in
+loadDialect (FORMER_COUNTRIES). The saved choice is a country or single id. Content can be keyed by group id and is
 inherited by its countries, with country ids only for differences
 (`dialectEntry` in src/utils/dialect.js; used by phrase lines, Type answers and
 letter notes). Shared DialectPicker.jsx (Settings + Phrases: group pill opens a
 "Which country?" row); first-run picker has a country step with Back.
 **Levantine + Gulf written (2026-12-21, BETA):** `MORE_DIALECTS` in
 arabicPhrases.js (merged into each phrase's `dialects`): group-level `lev` (39
-phrases) and `gulf` (35), with country overrides (ps/jo: hassa, ba'dar; sa: kayf
-Haalak, wish ismak, wish, abgha, tabgha, marra zayn). Letter notes: lev on ق ج ث
+phrases) and `gulf` (35), with `also` lines (Palestine, Jordan: hassa, ba'dar;
+Saudi: kayf Haalak, wish ismak, wish, abgha, tabgha, marra zayn). Letter notes: lev on ق ج ث
 ذ ظ, gulf on ق ج ك. `beta: true` on egy/lev/gulf (countries inherit) → "beta" tag
 in pickers until a native speaker of each reviews. Iraqi/Sudanic/Maghrebi still
 "coming soon" (need reviewers; Maghrebi countries differ a lot).

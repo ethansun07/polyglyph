@@ -540,8 +540,9 @@ function TypingMode({ pool, settings, onPhraseResult, progress, onProgressUpdate
   // version when it's written differently (typing إِزَّيَّك for "how are you?"
   // as an Egyptian is right, not wrong)
   const answersFor = phrase => {
-    const own = dialectEntry(phrase.dialects, ps.dialects, dialect)?.arabic;
-    return [...ps.variants(phrase), ...(own ? [own] : [])];
+    const v = dialectEntry(phrase.dialects, ps.dialects, dialect);
+    const own = [v?.arabic, ...(v?.also || []).map(x => x.arabic)].filter(Boolean);
+    return [...ps.variants(phrase), ...own];
   };
   const availableLevels = [...new Set(pool.map(p => p.requiredLevel))].sort((a, b) => a - b);
 
@@ -1204,6 +1205,14 @@ function DialectLine({ phrase, dialect, ps, showVowels }) {
       {v.arabic && <><PhraseText text={v.arabic} ps={ps} showVowels={showVowels} />{' '}</>}
       <span className="phrase-dialect-translit">({v.transliteration})</span>
       {v.note && <div className="phrase-dialect-note">{v.note}</div>}
+      {v.also?.map(x => (
+        <div key={x.where} className="phrase-dialect-also">
+          <span className="phrase-dialect-label">{x.where}:</span>{' '}
+          {x.arabic && <><PhraseText text={x.arabic} ps={ps} showVowels={showVowels} />{' '}</>}
+          <span className="phrase-dialect-translit">({x.transliteration})</span>
+          {x.note && <span className="phrase-dialect-note"> {x.note}</span>}
+        </div>
+      ))}
     </div>
   );
 }

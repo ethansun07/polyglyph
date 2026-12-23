@@ -80,9 +80,10 @@ const ARABIC_PHRASE_SET = {
   about: 'Scripts by Sun teaches Modern Standard Arabic (الفُصْحَى, al-fuSHaa): the Arabic of books, news, signs and official writing, the same in every Arab country. Day to day, people speak a regional dialect, which can sound quite different. Choose your dialect to also see, in writing, how it says the phrases that differ (and, on letter cards, how it pronounces some letters). Phrases marked FORMAL are correct standard Arabic that people rarely say in conversation.',
   // "Your dialect" options. All are offered; `ready` is false until a dialect
   // has notes written, and the pickers label those "coming soon".
-  // "Your dialect" options, as a tree (decided 2026-12-21): a group (Levantine,
-  // Gulf, Sudanic, Maghrebi) has `children`, one per country, and the learner
-  // picks a country; Egyptian and Iraqi are single countries with no sub-step.
+  // "Your dialect" options, as a tree (decided 2026-12-21, trimmed 2026-12-22):
+  // only Maghrebi, whose countries differ a lot, has `children` (one per
+  // country) and the learner picks a country; the rest (Egyptian, Levantine,
+  // Gulf, Iraqi, Sudanic) are a single choice.
   // Content (phrase `dialects`, letter `dialectNotes`) can be keyed by a group
   // id, which every country in it inherits, or by a country id to override it
   // where that country differs. `ready` = there's content for it (own or
@@ -91,26 +92,14 @@ const ARABIC_PHRASE_SET = {
   dialects: markReady([
     { id: 'none',  label: 'None', flags: [], countries: '' },
     { id: 'egy',   label: 'Egyptian', flags: ['🇪🇬'], countries: 'Egypt', beta: true },
-    { id: 'lev',   label: 'Levantine', flags: ['🇱🇧', '🇸🇾', '🇵🇸', '🇯🇴'], countries: 'Lebanon, Syria, Palestine, Jordan', beta: true, children: [
-      { id: 'lb', label: 'Lebanese',    flags: ['🇱🇧'], countries: 'Lebanon' },
-      { id: 'sy', label: 'Syrian',      flags: ['🇸🇾'], countries: 'Syria' },
-      { id: 'ps', label: 'Palestinian', flags: ['🇵🇸'], countries: 'Palestine' },
-      { id: 'jo', label: 'Jordanian',   flags: ['🇯🇴'], countries: 'Jordan' },
-    ] },
-    { id: 'gulf',  label: 'Gulf', flags: ['🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦'], countries: 'Saudi Arabia, UAE, Kuwait, Qatar, Bahrain, Oman, Yemen', beta: true, children: [
-      { id: 'sa', label: 'Saudi',    flags: ['🇸🇦'], countries: 'Saudi Arabia' },
-      { id: 'ae', label: 'Emirati',  flags: ['🇦🇪'], countries: 'UAE' },
-      { id: 'kw', label: 'Kuwaiti',  flags: ['🇰🇼'], countries: 'Kuwait' },
-      { id: 'qa', label: 'Qatari',   flags: ['🇶🇦'], countries: 'Qatar' },
-      { id: 'bh', label: 'Bahraini', flags: ['🇧🇭'], countries: 'Bahrain' },
-      { id: 'om', label: 'Omani',    flags: ['🇴🇲'], countries: 'Oman' },
-      { id: 'ye', label: 'Yemeni',   flags: ['🇾🇪'], countries: 'Yemen' },
-    ] },
+    // Levantine, Gulf and Sudanic are one choice each (decided 2026-12-22): their
+    // countries differ only in a word here and there, which a group note covers
+    // with an `also` line ("Saudi: wish"). Only Maghrebi, whose countries really
+    // differ, keeps a country step.
+    { id: 'lev',   label: 'Levantine', flags: ['🇱🇧', '🇸🇾', '🇵🇸', '🇯🇴'], countries: 'Lebanon, Syria, Palestine, Jordan', beta: true },
+    { id: 'gulf',  label: 'Gulf', flags: ['🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦', '🇧🇭', '🇴🇲', '🇾🇪'], countries: 'Saudi Arabia, UAE, Kuwait, Qatar, Bahrain, Oman, Yemen', beta: true },
     { id: 'iraq',  label: 'Iraqi', flags: ['🇮🇶'], countries: 'Iraq' },
-    { id: 'sudan', label: 'Sudanic', flags: ['🇸🇩', '🇹🇩'], countries: 'Sudan, Chad', children: [
-      { id: 'sd', label: 'Sudanese', flags: ['🇸🇩'], countries: 'Sudan' },
-      { id: 'td', label: 'Chadian',  flags: ['🇹🇩'], countries: 'Chad' },
-    ] },
+    { id: 'sudan', label: 'Sudanic', flags: ['🇸🇩', '🇹🇩'], countries: 'Sudan, Chad' },
     // Moroccan, Algerian and Tunisian differ a lot in everyday phrases, so a
     // single "Maghrebi" line couldn't represent them (why this became a tree)
     { id: 'magh',  label: 'Maghrebi', flags: ['🇲🇦', '🇩🇿', '🇹🇳', '🇱🇾'], countries: 'Morocco, Algeria, Tunisia, Libya, Mauritania', children: [

@@ -4406,3 +4406,5 @@ code {
 .admin-empty { font-size: 0.85rem; color: var(--text-sec); padding: 0.6rem 0; }
 .page.admin-page { max-width: 1240px; }
 .admin-table td .admin-top-features { min-width: 190px; }
+.phrase-dialect-also { margin-top: 0.3rem; font-size: 0.9em; }
+.phrase-dialect-also .phrase-dialect-note { display: inline; margin-top: 0; }
