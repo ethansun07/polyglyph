@@ -1,3 +1,4 @@
+import LigatureNote from './LigatureNote.jsx';
 import { useState } from 'react';
 import { BookOpen, Info, Target, Star, Volume2 } from 'lucide-react';
 import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
@@ -146,6 +147,7 @@ export default function LearnMode({ progress, onProgressUpdate, initialLevel, la
       {currentRow?.note && (
         <div className="row-note">{currentRow.note}</div>
       )}
+      <LigatureNote row={currentRow} settings={progress.settings} />
 
       {/* Character cards */}
       <div className="char-cards-grid" {...swipeHandlers}>

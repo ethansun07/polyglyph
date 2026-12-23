@@ -21,7 +21,7 @@ const { SENTENCES, DIALOGUES } = await import('../src/data/readingSentences.js')
 const { STORIES } = await import('../src/data/stories.js');
 const { LEVEL_WORDS } = await import('../src/data/levelWords.js');
 const { FIDEL_ROWS } = await import('../src/data/fidel.js');
-const { ARABIC_ROWS, getAudioText, pausalForm } = await import('../src/data/arabic.js');
+const { ARABIC_ROWS, getAudioText, pausalForm, VOWEL_LESSONS, getVowelLessonSyllables, getLessonExamples } = await import('../src/data/arabic.js');
 const { ARABIC_LEVEL_WORDS } = await import('../src/data/arabicLevelWords.js');
 const { ARABIC_PHRASES } = await import('../src/data/arabicPhrases.js');
 
@@ -105,6 +105,13 @@ for (const row of ARABIC_ROWS) {
   for (const form of row.forms) {
     check(`${row.id}_${form.order}.mp3`, text, { kind: 'char', id: `${row.id}_${form.order}`, language: 'arabic' });
   }
+}
+
+// ── Arabic between-level lessons (vowels, sukun, shadda, "al-") ─────────
+// Quiz items and teaching examples, played as /audio/{rowId}_{order}.mp3.
+const lessonItems = [...VOWEL_LESSONS.flatMap(l => getVowelLessonSyllables(l)), ...getLessonExamples()];
+for (const it of new Map(lessonItems.map(i => [i.id, i])).values()) {
+  check(`${it.rowId}_${it.order}.mp3`, pausalForm(it.audioText), { kind: 'lesson', id: it.id, language: 'arabic' });
 }
 
 console.log(`Missing: ${missing.length}`);

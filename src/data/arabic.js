@@ -231,6 +231,17 @@ export const ARABIC_ROWS = [
     id: 'lam',
     baseName: 'ل',
     forms: forms([1, 'ل', 'l'], [2, 'ﻟ', 'l'], [3, 'ﻠ', 'l'], [4, 'ﻞ', 'l']),
+    // ل followed by ا is always written as one combined shape (a ligature).
+    // Shown as a box on ل's Lesson and Learn cards (LigatureNote.jsx). Added
+    // 2026-12-22: it's in السَّلَام, لَا and 10 phrases, and looks nothing like ل + ا.
+    ligature: {
+      title: 'ل + ا = لا',
+      text: 'When ل is followed by alif, the two letters merge into one special shape, لا. It looks nothing like ل then ا, but it\'s still those two letters, read "laa". Joined to a letter before it, it looks like ـلا.',
+      examples: [
+        { id: 'lig_laa',       text: 'لَا',      rom: 'laa',       meaning: 'no' },
+        { id: 'lig_thalaatha', text: 'ثَلَاثَة', rom: 'thalaatha', meaning: 'three' },
+      ],
+    },
   },
   {
     id: 'mim',
@@ -351,9 +362,9 @@ export const DIACRITICS = [
 // `afterLevel`, unlocks together with level `afterLevel + 1`, and drills
 // syllables built only from letters the learner already has.
 //
-// Only the first lesson (fatha/damma/kasra after Level 1) exists so far;
-// sukun + shadda (after Level 2 or 3) and the tanween note (before phrases)
-// are planned as later entries in this same array.
+// Three lessons (2026-12-22): short vowels after Level 1; long vowels, ay/aw,
+// sukun and a tanween note after Level 2; shadda and "al-" (sun/moon letters,
+// the silent a) after Level 4.
 export const SHORT_VOWELS = [
   { id: 'a', mark: 'َ', name: 'Fatha', sound: 'a', where: 'a small slash above the letter', hint: 'a short "a" sound, like the "u" in "but"' },
   { id: 'u', mark: 'ُ', name: 'Damma', sound: 'u', where: 'a small curl (like a tiny و) above the letter', hint: 'a short "u" sound, like the "oo" in "book"' },
@@ -361,8 +372,71 @@ export const SHORT_VOWELS = [
 ];
 
 // Long aa = fatha + alif (بَا). Long oo/ee use و/ي, which aren't taught until
-// Level 2, after this lesson, so it only contrasts short a vs long aa.
+// Level 2, so the first lesson only contrasts short a vs long aa; the second
+// lesson covers oo/ee.
 const LONG_A = { id: 'aa', sound: 'aa' };
+
+// One quiz item (or teaching example) in a between-level lesson. Shaped like a
+// char object so the normal per-char progress (recordAnswer) and audio
+// (playCharAudio: /audio/{rowId}_{order}.mp3) work unchanged. `group` items are
+// the answer choices for each other; `choices` overrides that with a fixed set.
+const lessonItem = (prefix, group, key, text, romanization, extra = {}) => ({
+  id: `${prefix}_${group}_${key}`,
+  char: text,
+  romanization,
+  rowId: `${prefix}_${group}`,
+  order: key,
+  letterRowId: `${prefix}_${group}`,
+  language: 'arabic',
+  audioText: text,
+  ...extra,
+});
+
+// Lesson 2 (after Level 2, when و and ي are taught): long oo/ee, the
+// diphthongs ay/aw, and sukun. Each group is one consonant with four
+// readings, so the question is always about the marks, not the letter.
+const LONG_VOWEL_ITEMS = [
+  ...[['ba', 'ب', 'b'], ['ta', 'ت', 't'], ['nun', 'ن', 'n']].flatMap(([id, l, c]) => [
+    lessonItem('lv', id, 'oo', `${l}ُو`, `${c}oo`),
+    lessonItem('lv', id, 'ee', `${l}ِي`, `${c}ee`),
+    lessonItem('lv', id, 'ay', `${l}َيْ`, `${c}ay`),
+    lessonItem('lv', id, 'aw', `${l}َوْ`, `${c}aw`),
+  ]),
+  ...[['bn', 'ب', 'b'], ['mn', 'م', 'm']].flatMap(([id, l, c]) => [
+    lessonItem('sk', id, 'a',  `${l}َنْ`,  `${c}an`),
+    lessonItem('sk', id, 'i',  `${l}ِنْ`,  `${c}in`),
+    lessonItem('sk', id, 'u',  `${l}ُنْ`,  `${c}un`),
+    lessonItem('sk', id, 'aa', `${l}َانْ`, `${c}aan`),
+  ]),
+];
+
+// Lesson 3 (after Level 4): shadda, then "al-" with sun and moon letters.
+// Real words using only letters known by Level 4. Each has two choices: the
+// right reading and the classic mistake (ignoring the shadda; saying the ل of
+// a sun letter, or doubling after a moon letter).
+const word = (prefix, key, text, right, wrong, meaning) =>
+  lessonItem(prefix, 'w', key, text, right, { choices: [right, wrong], meaning });
+const SHADDA_AL_ITEMS = [
+  word('sh', 'hammaam',  'حَمَّام',  'Hammaam',  'Hamaam',  'bathroom'),
+  word('sh', 'muhammad', 'مُحَمَّد', 'muHammad', 'muHamad', 'Muhammad'),
+  word('sh', 'jadda',    'جَدَّة',   'jadda',    'jada',    'grandmother'),
+  word('sh', 'umm',      'أُمّ',     'umm',      'um',      'mother'),
+  word('sh', 'ruzz',     'رُزّ',     'ruzz',     'ruz',     'rice'),
+  word('sh', 'dukkaan',  'دُكَّان',  'dukkaan',  'dukaan',  'shop'),
+  word('al', 'rajul',  'الرَّجُل',  'ar-rajul',   'al-rajul',   'the man'),
+  word('al', 'noor',   'النُّور',   'an-noor',    'al-noor',    'the light'),
+  word('al', 'dhahab', 'الذَّهَب',  'adh-dhahab', 'al-dhahab',  'the gold'),
+  word('al', 'zayt',   'الزَّيْت',  'az-zayt',    'al-zayt',    'the oil'),
+  word('al', 'daar',   'الدَّار',   'ad-daar',    'al-daar',    'the house'),
+  word('al', 'baab',   'الْبَاب',   'al-baab',    'ab-baab',    'the door'),
+  word('al', 'kitaab', 'الْكِتَاب', 'al-kitaab',  'ak-kitaab',  'the book'),
+  word('al', 'bayt',   'الْبَيْت',  'al-bayt',    'ab-bayt',    'the house'),
+  word('al', 'jamal',  'الْجَمَل',  'al-jamal',   'aj-jamal',   'the camel'),
+  word('al', 'walad',  'الْوَلَد',  'al-walad',   'aw-walad',   'the boy'),
+];
+
+// Teaching examples (not quizzed). Same shape, so they get audio too.
+const ex = (key, text, romanization, meaning) => lessonItem('ex', 'w', key, text, romanization, { meaning });
 
 export const VOWEL_LESSONS = [
   {
@@ -372,13 +446,88 @@ export const VOWEL_LESSONS = [
     subtitle: 'fatha · damma · kasra',
     letterRowIds: ['ba', 'ta', 'tha'], // Level 1 minus alif, which doesn't carry these marks
   },
+  {
+    id: 'long-vowels',
+    afterLevel: 2,
+    title: 'Long vowels & sukun',
+    subtitle: 'oo · ee · ay · aw · sukun',
+    unit: 'syllables',
+    samples: ['بُو', 'بِي', 'بَيْ', 'بَنْ'],
+    quizTitle: 'Read the syllable',
+    items: LONG_VOWEL_ITEMS,
+    cards: [
+      {
+        title: 'Long oo and ee',
+        compare: [LONG_VOWEL_ITEMS[0], LONG_VOWEL_ITEMS[1]],
+        text: 'Long oo and ee work like long aa: a short vowel mark plus a letter that stretches it. Damma + و is a long "oo" (like "food"). Kasra + ي is a long "ee" (like "see"). Hold them about twice as long as the short vowel.',
+        examples: [ex('noor', 'نُور', 'noor', 'light'), ex('teen', 'تِين', 'teen', 'figs')],
+      },
+      {
+        title: 'ay and aw',
+        compare: [LONG_VOWEL_ITEMS[1], LONG_VOWEL_ITEMS[2]],
+        text: 'So ي isn\'t always "ee", and و isn\'t always "oo". Look at the mark before them. After a fatha, they make a gliding sound: fatha + ي is "ay" (like "eye"), and fatha + و is "aw" (like "how").',
+        examples: [ex('bayt', 'بَيْت', 'bayt', 'house'), ex('yawm', 'يَوْم', 'yawm', 'day'), ex('lawn', 'لَوْن', 'lawn', 'colour')],
+        note: 'Many dialects turn these into long vowels: in Egyptian, bayt is "beet" and yawm is "yoom".',
+      },
+      {
+        title: 'Sukun: no vowel',
+        mark: 'ْ',
+        text: 'The small circle above a letter is a sukun. It means the letter has no vowel after it: it just closes the syllable. You\'ve already seen it on the ي of بَيْت.',
+        examples: [ex('min', 'مِنْ', 'min', 'from'), ex('bint', 'بِنْت', 'bint', 'girl')],
+        note: 'Like the other marks, sukun is usually left out in everyday writing.',
+      },
+      {
+        title: 'Tanween: an extra n',
+        text: 'A doubled vowel mark at the end of a word adds an "n": ـً is "-an", ـٌ is "-un", ـٍ is "-in". The -an version is usually written with an extra alif, which isn\'t pronounced as a long aa. You\'ll mostly see it in set expressions like مَرْحَبًا (marHaban, hello) and شُكْرًا (shukran, thank you).',
+        examples: [ex('ban', 'بًا', 'ban', ''), ex('bun', 'بٌ', 'bun', ''), ex('bin', 'بٍ', 'bin', '')],
+        note: 'In formal Arabic, tanween also shows up as grammatical endings. This app leaves those out, like most spoken Arabic does.',
+      },
+    ],
+  },
+  {
+    id: 'shadda-al',
+    afterLevel: 4,
+    title: 'Shadda & "al-"',
+    subtitle: 'doubled letters · sun & moon letters',
+    unit: 'words',
+    samples: ['بّ', 'ال'],
+    quizTitle: 'Read the word',
+    items: SHADDA_AL_ITEMS,
+    cards: [
+      {
+        title: 'Shadda: a doubled letter',
+        mark: 'ّ',
+        compare: [ex('hamaam', 'حَمَام', 'Hamaam', 'pigeons'), SHADDA_AL_ITEMS[0]],
+        text: 'The small "w" shape above a letter is a shadda. It doubles the letter: hold it for an extra beat. It can change the meaning: حَمَام (Hamaam) is pigeons, حَمَّام (Hammaam) is a bathroom. The vowel mark goes with it, usually just above it (or below, for kasra).',
+        examples: [SHADDA_AL_ITEMS[1], SHADDA_AL_ITEMS[4]],
+      },
+      {
+        title: '"al-": the',
+        text: '"The" in Arabic is ال (al-), written joined to the front of the word. With most letters you hear it clearly: الْبَاب is "al-baab". These are called moon letters, after الْقَمَر (al-qamar, the moon).',
+        examples: [SHADDA_AL_ITEMS[11], SHADDA_AL_ITEMS[12], SHADDA_AL_ITEMS[14]],
+      },
+      {
+        title: 'Sun letters',
+        text: 'With 14 letters, the ل of "al-" goes silent and the next letter doubles instead, which is why it has a shadda: الرَّجُل is "ar-rajul", not "al-rajul". These are sun letters, after الشَّمْس (ash-shams, the sun). It\'s also why السَّلَام is "as-salaam".',
+        examples: [SHADDA_AL_ITEMS[6], SHADDA_AL_ITEMS[7], SHADDA_AL_ITEMS[8]],
+        letters: 'ت ث د ذ ر ز س ش ص ض ط ظ ل ن',
+        note: 'Sun letters are the ones you make with the tip of your tongue near your teeth. You don\'t need to memorize the list: the shadda after ال tells you.',
+      },
+      {
+        title: 'The silent a',
+        text: 'The "a" of "al-" drops when a vowel comes right before it: فِي الْبَيْت (in the house) is "fi l-bayt". A few other words that start with ا do the same, like اِسْم (name): بِسْمِ اللَّه is "bismillaah".',
+        examples: [ex('filbayt', 'فِي الْبَيْت', 'fi l-bayt', 'in the house')],
+      },
+    ],
+  },
 ];
 
-// Every syllable a vowel lesson drills: each letter × (a, u, i, aa). Ids are
-// prefixed `sv_` so answers can go through the normal per-char progress
-// (recordAnswer) without ever colliding with, or counting toward, alphabet
-// stats, which only look at ids from getAllChars().
+// Every item a lesson drills. Short vowels: each letter × (a, u, i, aa), ids
+// prefixed `sv_`. Later lessons list theirs in `items` (prefixes lv_, sk_, sh_,
+// al_). The prefixes keep them out of alphabet stats, which only look at ids
+// from getAllChars().
 export function getVowelLessonSyllables(lesson) {
+  if (lesson.items) return lesson.items;
   return lesson.letterRowIds.flatMap(rowId => {
     const row = getRowById(rowId);
     const consonant = row.forms[0].romanization;
@@ -398,6 +547,13 @@ export function getVowelLessonSyllables(lesson) {
       make(LONG_A, row.baseName + SHORT_VOWELS[0].mark + 'ا'),
     ];
   });
+}
+
+/** Every teaching example in the lessons (for audio generation). */
+export function getLessonExamples() {
+  const all = VOWEL_LESSONS.flatMap(l => (l.cards || []).flatMap(c => [...(c.compare || []), ...(c.examples || [])]));
+  const lig = ARABIC_ROWS.flatMap(r => r.ligature?.examples || []).map(e => lessonItem('lig', 'w', e.id.replace(/^lig_/, ''), e.text, e.rom));
+  return [...new Map([...all, ...lig].map(i => [i.id, i])).values()];
 }
 
 // ─── Break it apart (connected reading) ───────────────────────────────────────

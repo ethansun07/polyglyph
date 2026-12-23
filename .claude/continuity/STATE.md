@@ -86,6 +86,19 @@ speakers know it from texting; full rules in arabic.js's header comment).
 **Note (2026-12-18):** that plan file no longer exists on disk; the decisions
 recorded in this file are now the reference.
 
+**Lessons 2 and 3 + the لا ligature (2026-12-22):** VOWEL_LESSONS now has three
+entries. `long-vowels` after Level 2 (oo/ee, ay/aw, sukun, tanween note; 20
+syllable items, lv_/sk_ ids) gates Level 3; `shadda-al` after Level 4 (shadda,
+"al-" moon/sun letters, silent a; 16 word items with 2 choices each, sh_/al_
+ids) gates Level 5. Later lessons are data-driven (`cards`, `items`, `samples`,
+`unit`, `quizTitle`) and rendered by CardsTeachStep in VowelLesson.jsx; Short
+vowels keeps its own TeachStep. Learners already past the gated level aren't
+blocked (stored highest level), and their card says "Recommended" instead.
+The lam row has a `ligature` box (LigatureNote.jsx) on Lesson and Learn cards.
+All lesson items and examples (incl. the old sv_ syllables) now have Google
+TTS mp3s at /audio/{rowId}_{order}.mp3, via find-missing-audio.js.
+Still not covered (deliberately): dagger alif (هٰذَا), needed once Arabic Read exists.
+
 **Short vowels: decided 2026-12-18, supersedes "reference-only" below.**
 Short vowels become real taught + quizzed content, not reference-only,
 because reading any vowelled word/phrase depends on them. Order:

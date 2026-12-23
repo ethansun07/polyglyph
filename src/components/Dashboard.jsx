@@ -13,7 +13,8 @@ function VowelLessonCard({ lesson, script, progress, language, onStart }) {
     || isLevelUnlocked(progress, lesson.afterLevel + 1, language);
   const { right, total, needed, passed } = getVowelLessonResult(progress, lesson, language);
   const pct = Math.round((Math.min(right, needed) / needed) * 100);
-  const samples = script.SHORT_VOWELS.map(v => script.getRowById(lesson.letterRowIds[0]).baseName + v.mark);
+  const samples = lesson.samples || script.SHORT_VOWELS.map(v => script.getRowById(lesson.letterRowIds[0]).baseName + v.mark);
+  const unit = lesson.unit || 'syllables';
 
   return (
     <div className={`level-card vowel-lesson-card ${unlocked ? 'level-unlocked' : 'level-locked'}`}>
@@ -25,13 +26,16 @@ function VowelLessonCard({ lesson, script, progress, language, onStart }) {
           {samples.map(c => <span key={c} className="level-sample-char" dir={script.dir}>{c}</span>)}
         </div>
       </div>
-      <div className="level-meta">{lesson.subtitle} · {total} syllables</div>
+      <div className="level-meta">{lesson.subtitle} · {total} {unit}</div>
       <div className="progress-bar-wrap">
         <div className="progress-bar"><div className="progress-bar-fill" style={{ width: `${pct}%` }} /></div>
         <span className="progress-label">{passed ? 'Passed ✓' : `${right}/${needed} to pass`}</span>
       </div>
-      {unlocked && !passed && (
-        <p className="start-here-hint">Pass this to unlock Level {lesson.afterLevel + 1}: get {needed} of the {total} syllables right.</p>
+      {/* Learners already past the next level (e.g. from before this lesson
+          existed) aren't blocked by it, so it's just recommended for them */}
+      {unlocked && !passed && (isLevelUnlocked(progress, lesson.afterLevel + 1, language)
+        ? <p className="start-here-hint">Recommended: it explains marks you'll keep seeing in words and phrases.</p>
+        : <p className="start-here-hint">Pass this to unlock Level {lesson.afterLevel + 1}: get {needed} of the {total} {unit} right.</p>
       )}
       {unlocked ? (
         <div className="level-card-actions">

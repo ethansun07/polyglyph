@@ -1,3 +1,4 @@
+import LigatureNote from './LigatureNote.jsx';
 import { useState, useRef, useEffect, useCallback, Fragment } from 'react';
 import { Volume2, VolumeX, Check, CheckCircle2, XCircle, Grid3x3, PartyPopper, Info } from 'lucide-react';
 import { getScript, DEFAULT_LANGUAGE } from '../data/scripts.js';
@@ -275,6 +276,7 @@ function IntroStep({ level, progress, onStart, onBack, onShowForms, active = tru
       {currentRow?.note && (
         <div className="row-note">{currentRow.note}</div>
       )}
+      <LigatureNote row={currentRow} settings={settingsRef.current} />
 
       <div className="lesson-teach-strip" onTouchStart={handleStripTouch} onTouchMove={handleStripTouch}>
         {rowChars.map((c, i) => (

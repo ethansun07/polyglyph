@@ -1684,3 +1684,10 @@ script and day. Admin page rebuilt with script tabs, usage overview, a daily
 active chart and a per-feature table. Bundled into the pending backend migration
 so one schema run + one Render deploy covers both. Tested routes against the
 local DB and screenshotted the page with real local data.
+
+## 2026-12-22 — Lessons 2 and 3, لا ligature
+User asked what else needs teaching. Found: ay/aw were untaught (و/ي cards said
+only oo/ee, so بَيْت would be read "beet"); sukun, shadda, sun/moon letters, the
+silent a of "al-" also untaught though all appear in phrases; and the لا ligature
+(in 10 phrases incl. السلام) was never mentioned. Built two gated lessons and a
+ligature box. Dagger alif left for when Arabic Read gets content.

@@ -4408,3 +4408,12 @@ code {
 .admin-table td .admin-top-features { min-width: 190px; }
 .phrase-dialect-also { margin-top: 0.3rem; font-size: 0.9em; }
 .phrase-dialect-also .phrase-dialect-note { display: inline; margin-top: 0; }
+
+/* ── Lessons 2 & 3, ligature box (2026-12-22) ── */
+.vowel-example-meaning { display: block; font-size: 0.7rem; color: var(--text-dim); margin-top: 0.1rem; }
+.vowel-teach-letters { font-family: var(--fidel-font); font-size: 1.3rem; word-spacing: 0.1em; text-align: center; margin: 0.4rem 0 0.6rem; color: var(--primary-dark); }
+.quiz-char.quiz-char-word { font-size: 3.2rem; }
+.quiz-meaning { font-size: 0.9rem; color: var(--text-sec); margin-top: 0.3rem; }
+.ligature-note { background: var(--green-light); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.7rem 0.8rem; margin: 0.6rem 0; text-align: left; }
+.ligature-title { font-family: var(--fidel-font); font-size: 1.5rem; font-weight: 700; text-align: center; margin-bottom: 0.3rem; }
+.ligature-text { font-size: 0.85rem; color: var(--text); margin-bottom: 0.5rem; }

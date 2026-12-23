@@ -7,10 +7,11 @@ import { playCharAudio } from '../utils/audio.js';
 import { useEnterKey } from '../utils/useEnterKey.js';
 import { useChoiceKeys } from '../utils/useChoiceKeys.js';
 
-// Between-level mini-lesson for Arabic short vowels (see VOWEL_LESSONS in
-// arabic.js). teach (one card per vowel, then short vs long) → quiz → done.
-// The quiz's choices are always the 4 versions of the SAME letter (ba/bu/bi/baa),
-// so it tests reading the vowel mark, not recognizing the consonant.
+// Between-level mini-lessons for Arabic (see VOWEL_LESSONS in arabic.js):
+// teach cards → quiz → done. Short vowels has its own teach step (one card per
+// vowel, then short vs long); the later lessons describe their cards as data
+// (CardsTeachStep). Quiz choices are always readings of the same letter or
+// word (ba/bu/bi/baa, Hammaam/Hamaam), so they test the marks, not the letters.
 
 // Every syllable once per run (12), so a single good run can pass the lesson
 // (getVowelLessonResult: 9 of 12 right) without leaving any syllable untested.
@@ -115,14 +116,73 @@ function TeachStep({ lesson, script, syllables, settings, onStart }) {
   );
 }
 
+// A tappable example: the Arabic, its reading, and (optionally) its meaning
+function ExampleButton({ item, onPlay, big = false }) {
+  return (
+    <button className={`vowel-example-btn ${big ? 'vowel-example-big' : ''}`} onClick={() => onPlay(item)}>
+      <span className="vowel-example-char" dir="rtl">{item.char}</span>
+      <span className="vowel-example-rom">{item.romanization}</span>
+      {item.meaning && <span className="vowel-example-meaning">{item.meaning}</span>}
+    </button>
+  );
+}
+
+function CardsTeachStep({ lesson, settings, onStart }) {
+  const cards = lesson.cards;
+  const [idx, setIdx] = useState(0);
+  const card = cards[idx];
+  const isLast = idx === cards.length - 1;
+  const play = s => playCharAudio(s, settings ?? { audioEnabled: true });
+
+  useEffect(() => {
+    const first = card.compare?.[0] || card.examples?.[0];
+    if (first) play(first);
+  }, [idx]); // eslint-disable-line
+
+  function next() { isLast ? onStart() : setIdx(i => i + 1); }
+  useEnterKey(true, next);
+
+  return (
+    <div className="lesson-teach">
+      <div className="lesson-teach-header">
+        <span className="lesson-teach-level">{lesson.title} · {idx + 1}/{cards.length}</span>
+      </div>
+      <div className="lesson-teach-card">
+        {card.mark && <div className="lesson-teach-char" dir="rtl">{'\u25CC' + card.mark}</div>}
+        <div className="vowel-teach-name">{card.title}</div>
+        {card.compare && (
+          <div className="vowel-compare">
+            {card.compare.map(item => <ExampleButton key={item.id} item={item} onPlay={play} big />)}
+          </div>
+        )}
+        <p className="vowel-teach-desc">{card.text}</p>
+        {card.letters && <div className="vowel-teach-letters" dir="rtl">{card.letters}</div>}
+        {card.examples?.length > 0 && (
+          <div className="vowel-example-row">
+            {card.examples.map(item => <ExampleButton key={item.id} item={item} onPlay={play} />)}
+          </div>
+        )}
+        {card.note && <p className="vowel-teach-note">{card.note}</p>}
+      </div>
+      <div className="lesson-teach-actions">
+        <button className="btn btn-secondary" onClick={() => setIdx(i => i - 1)} disabled={idx === 0}>← Back</button>
+        <button className="btn btn-primary" onClick={next}>{isLast ? 'Start Practice →' : 'Next →'}</button>
+      </div>
+      {!isLast && <button className="lesson-skip-intro-link" onClick={onStart}>Skip to practice</button>}
+    </div>
+  );
+}
+
 function buildQuestions(syllables) {
   return shuffle([...syllables]).map(target => ({
     target,
-    choices: shuffle(syllables.filter(s => s.letterRowId === target.letterRowId)).map(s => s.romanization),
+    choices: shuffle(target.choices
+      ? [...target.choices]
+      : syllables.filter(s => s.letterRowId === target.letterRowId).map(s => s.romanization)),
   }));
 }
 
-function QuizStep({ syllables, progress, onProgressUpdate, onComplete }) {
+function QuizStep({ syllables, title, progress, onProgressUpdate, onComplete }) {
   const [questions] = useState(() => buildQuestions(syllables));
   const [count, setCount]   = useState(0);
   const [chosen, setChosen] = useState(null);
@@ -154,7 +214,7 @@ function QuizStep({ syllables, progress, onProgressUpdate, onComplete }) {
   return (
     <div className="lesson-step">
       <div className="page-title-row">
-        <h2 className="page-title">Read the vowel</h2>
+        <h2 className="page-title">{title}</h2>
       </div>
       <div className="score-bar">
         <span className="score-correct">{score} <Check size={14} strokeWidth={2.5} style={{ verticalAlign: 'middle' }} /></span>
@@ -164,7 +224,8 @@ function QuizStep({ syllables, progress, onProgressUpdate, onComplete }) {
 
       <div className={`quiz-card ${answered ? (isCorrect ? 'quiz-correct' : 'quiz-wrong') : ''}`}>
         <p className="quiz-prompt">How do you say this?</p>
-        <div className="quiz-char" dir="rtl">{q.target.char}</div>
+        <div className={`quiz-char ${q.target.char.length > 3 ? 'quiz-char-word' : ''}`} dir="rtl">{q.target.char}</div>
+        {answered && q.target.meaning && <div className="quiz-meaning">{q.target.meaning}</div>}
         {answered && (
           <button className="quiz-audio-btn" onClick={() => playCharAudio(q.target, progressRef.current.settings)}>
             <Volume2 size={20} strokeWidth={2.25} />
@@ -211,12 +272,14 @@ export default function VowelLesson({ lessonId, progress, onProgressUpdate, onDo
 
   return (
     <div className="page lang-arabic">
-      {phase === 'teach' && (
-        <TeachStep lesson={lesson} script={script} syllables={syllables} settings={progress.settings} onStart={() => setPhase('quiz')} />
+      {phase === 'teach' && (lesson.cards
+        ? <CardsTeachStep lesson={lesson} settings={progress.settings} onStart={() => setPhase('quiz')} />
+        : <TeachStep lesson={lesson} script={script} syllables={syllables} settings={progress.settings} onStart={() => setPhase('quiz')} />
       )}
       {phase === 'quiz' && (
         <QuizStep
           syllables={syllables}
+          title={lesson.quizTitle || 'Read the vowel'}
           progress={progress}
           onProgressUpdate={onProgressUpdate}
           onComplete={(score, total) => { setResult({ score, total }); setPhase('done'); }}
@@ -235,7 +298,7 @@ export default function VowelLesson({ lessonId, progress, onProgressUpdate, onDo
             const r = getVowelLessonResult(progress, lesson, 'arabic');
             return r.passed
               ? <p className="vowel-pass vowel-pass-yes">Passed! Level {lesson.afterLevel + 1} is unlocked.</p>
-              : <p className="vowel-pass">{r.right} of {r.total} syllables right so far. Get {r.needed} to unlock Level {lesson.afterLevel + 1}.</p>;
+              : <p className="vowel-pass">{r.right} of {r.total} {lesson.unit || 'syllables'} right so far. Get {r.needed} to unlock Level {lesson.afterLevel + 1}.</p>;
           })()}
           <button className="btn btn-secondary" onClick={() => { setResult(null); setPhase('quiz'); }}>Practice again</button>
           <button className="btn btn-primary btn-xl" onClick={onDone}>Back to home</button>
